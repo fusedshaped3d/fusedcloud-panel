@@ -13,6 +13,7 @@
 namespace ui { void toast(const char* text, lv_color_t color); }
 
 #include <esp_system.h>
+#include <esp_ota_ops.h>
 #include <esp_heap_caps.h>
 #include <string>
 #if __has_include(<esp_core_dump.h>)
@@ -226,7 +227,24 @@ void setup() {
     diagLine(8, "Serial log: 115200 baud on the UART1 USB-C port.", 0x8410);
     rtcCrashes = 0;   // the next reset is a normal attempt
     watchOff = true;
-    for (;;) delay(1000);
+    // The other app slot still holds the version from before the last update: offer to go back to it.
+    const esp_partition_t* run = esp_ota_get_running_partition();
+    const esp_partition_t* other = run ? esp_ota_get_next_update_partition(run) : nullptr;
+    esp_app_desc_t od;
+    bool canBack = other && esp_ota_get_partition_description(other, &od) == ESP_OK;   // empty after a USB flash
+    if (canBack) diagLine(10, "Tap the screen to go back to the previous version", 0x07E0, 3);
+    for (;;) {
+      int x, y;
+      if (canBack && touchPoint(x, y)) {
+        diagLine(12, "Switching back... restarting", 0x07E0);
+        if (esp_ota_set_boot_partition(other) == ESP_OK) {
+          delay(800);
+          ESP.restart();
+        }
+        diagLine(12, "Could not switch back", 0xF800);
+      }
+      delay(30);
+    }
   }
   if (isCrash(bootReason)) {   // show what happened for a moment
     diagClear();
