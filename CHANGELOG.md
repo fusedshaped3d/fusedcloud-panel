@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.13
+- Fix restarts when connecting to Wi-Fi (on the panel or with the phone setup page): all ordinary memory now goes to PSRAM first, internal RAM stays free for Wi-Fi (it had dropped to 9 KB).
+- Wi-Fi password is shown while typing; the eye button hides it.
+
 ## 0.14.12
 - Fix crash on every key press (keyboard / number pad) from 0.14.11: the "no animation" setting must be an empty transition, not NULL.
 - Draw buffers 2 x 16 lines (51 KB internal RAM) to leave more room for Wi-Fi.

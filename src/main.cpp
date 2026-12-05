@@ -187,9 +187,12 @@ void setup() {
   prevMinInternal = rtcMinInternal;
   // Internal RAM (~300 KB) is what Wi-Fi, timers and task stacks need. ESP32 Arduino puts every allocation
   // up to 4 KB there - so thousands of small LVGL objects filled it and Wi-Fi crashed (esp_timer_create /
-  // os_timer_setfn: ESP_ERR_NO_MEM). Send everything bigger than 32 bytes to the 8 MB PSRAM first instead;
+  // os_timer_setfn: ESP_ERR_NO_MEM). Send allocations to the 8 MB PSRAM first instead;
   // drivers that need internal RAM ask for it explicitly and still get it.
-  if (psramFound()) heap_caps_malloc_extmem_enable(32);
+  // 0: every ordinary allocation tries PSRAM first. Internal RAM is left to what explicitly asks for it
+  // (Wi-Fi driver, timers, task stacks, draw buffers). With 32 it still ran down to 9 KB and Wi-Fi
+  // connect / the phone setup page crashed.
+  if (psramFound()) heap_caps_malloc_extmem_enable(0);
   // Watchdog on the UI task: if start-up or the main loop hangs for 20 s (e.g. stuck at the logo), the
   // panel restarts by itself and the crash report shows the step and where it hung (task watchdog).
   xTaskCreatePinnedToCore(hangWatch, "hangwatch", 3072, nullptr, configMAX_PRIORITIES - 2, nullptr, 0);
