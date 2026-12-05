@@ -5,6 +5,10 @@
 #include "ui.h"
 #include "ui_internal.h"
 
+#ifndef BAMBU_ONLY
+#define BAMBU_ONLY 0
+#endif
+
 namespace ui {
 int gNewPrinterKind = -1;
 namespace {
@@ -64,7 +68,7 @@ void setKindUi(bool klipper) {
   lv_label_set_text(edCodeLbl, klipper ? "API key" : "Access code");
   lv_textarea_set_placeholder_text(edCode, klipper ? "optional (Moonraker API key)" : "8 characters (Settings > WLAN)");
   lv_dropdown_set_options(edModel, klipper ? kKlipperModels : kModelOptions);
-  if (edPair) setVisible(edPair, klipper && editIndex < 0);
+  if (edPair) setVisible(edPair, !BAMBU_ONLY && klipper && editIndex < 0);
   if (edBambuHint) setVisible(edBambuHint, !klipper);
 }
 
@@ -324,6 +328,9 @@ void printerEditor(int index) {
   static const char* kinds[] = {"Bambu Lab", "Klipper / Fused OS", ""};
   edKind = segmented(edForm, kinds, 410, 44);
   lv_obj_align(edKind, LV_ALIGN_TOP_LEFT, 0, 0);
+#if BAMBU_ONLY
+  setVisible(edKind, false);   // Bambu-only panel: no printer type choice
+#endif
   edPair = button(edForm, LV_SYMBOL_KEYBOARD "  Fused OS? Pair with access code", lv_color_hex(0xF97316), 410, 44, &lv_font_montserrat_16);
   lv_obj_align(edPair, LV_ALIGN_TOP_LEFT, 0, 52);
   onClick(edPair, [] {
@@ -375,7 +382,7 @@ void printerEditor(int index) {
     int idx = lv_dropdown_get_option_index(edModel, e.model.c_str());
     if (idx >= 0) lv_dropdown_set_selected(edModel, idx);
   } else if (firstRun) {
-    lv_label_set_text(edError, "Welcome! Add your first printer: Bambu Lab, or Klipper / Fused OS. Tap one found on the network, or type its details.");
+    lv_label_set_text(edError, BAMBU_ONLY ? "Welcome! Add your Bambu Lab printer: tap one found on the network, or type its IP, serial and access code." : "Welcome! Add your first printer: Bambu Lab, or Klipper / Fused OS. Tap one found on the network, or type its details.");
     lv_obj_set_style_text_color(edError, cBlue(), 0);
   }
 

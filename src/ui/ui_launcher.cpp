@@ -19,6 +19,10 @@
 #include "ui_internal.h"
 #include "../core/fused_pair.h"
 
+#ifndef BAMBU_ONLY
+#define BAMBU_ONLY 0
+#endif
+
 namespace ui {
 extern int gNewPrinterKind;
 
@@ -123,14 +127,14 @@ void buildTop() {
   lv_obj_set_style_bg_opa(top, LV_OPA_COVER, 0);
   lv_obj_set_style_pad_hor(top, 14, 0);
 
-  const char* title = Lc.view == vMachines ? (Lc.brand ? "Klipper / Fused OS" : "Bambu Lab")
+  const char* title = Lc.view == vMachines ? (BAMBU_ONLY ? "My Bambu printers" : Lc.brand ? "Klipper / Fused OS" : "Bambu Lab")
                       : Lc.view == vWifi   ? "Wi-Fi"
                       : Lc.view == vPanel  ? "Panel"
                       : Lc.view == vUpdates ? "Updates"
                       : Lc.view == vSleep   ? "Sleep & screen"
                       : Lc.view == vStorage ? "SD card"
                                             : "My printers";
-  if (Lc.view == vBrands || (Lc.view == vWifi && Lc.firstRun)) {
+  if (Lc.view == vBrands || (Lc.view == vWifi && Lc.firstRun) || (BAMBU_ONLY && Lc.view == vMachines)) {
     lv_obj_align(label(top, (std::string(LV_SYMBOL_HOME "  ") + title).c_str(), &lv_font_montserrat_20, cText()), LV_ALIGN_LEFT_MID, 0, 0);
   } else {
     lv_obj_t* back = button(top, (std::string(LV_SYMBOL_LEFT "  ") + title).c_str(), cCard2(), LV_SIZE_CONTENT, 42,
@@ -1070,6 +1074,12 @@ void buildStorage() {
 
 void show(View v) {
   if (!Lc.root) return;
+#if BAMBU_ONLY
+  if (v == vBrands) {   // Bambu-only panel: the printer list is the home screen
+    v = vMachines;
+    Lc.brand = 0;
+  }
+#endif
   if (v != Lc.view) Lc.prev = Lc.view;
   Lc.view = v;
   Lc.nowSig.clear();
