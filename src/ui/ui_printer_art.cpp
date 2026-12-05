@@ -49,6 +49,7 @@ Look lookOf(const char* m) {
 }
 
 struct ArtData {
+  uint32_t sig = 0xFFFFFFFF;   // last state drawn (printerArtSet repaints only on change)
   Family fam = Family::Enclosed;
   Look look{};
   lv_obj_t* nozzle2 = nullptr;
@@ -263,6 +264,7 @@ void tick(lv_timer_t* t) {
   lv_obj_t* v = (lv_obj_t*)lv_timer_get_user_data(t);
   ArtData* d = (ArtData*)lv_obj_get_user_data(v);
   if (!d || !d->head || !d->moving) return;
+  if (!motionOn()) return;   // Animations off: no moving parts (each step repaints)
   d->phase += 0.045f;
   float k = (sinf(d->phase) + 1) / 2;   // smooth back-and-forth
   int hx = d->headMinX + (int)((d->headMaxX - d->headMinX) * k);
@@ -307,6 +309,14 @@ lv_obj_t* printerArt(lv_obj_t* parent, int w, int h, const char* model) {
 void printerArtSet(lv_obj_t* v, const PrinterState& s) {
   ArtData* d = (ArtData*)lv_obj_get_user_data(v);
   if (!d) return;
+  {   // called twice a second: skip unless something visible changed (style changes repaint the whole picture)
+    float b0 = std::isnan(s.bed) ? 25 : s.bed, n0 = std::isnan(s.nozzle) ? 25 : s.nozzle;
+    bool busy0 = s.job() == JobState::Running || stageIsBusy(s.stage);
+    uint32_t sig = (uint32_t)(s.chamberLight == 1) | (uint32_t)busy0 << 1 | (uint32_t)s.hasError() << 2 |
+                   ((uint32_t)(b0 / 5) & 0xFF) << 8 | ((uint32_t)(n0 / 5) & 0xFF) << 16;
+    if (sig == d->sig) return;
+    d->sig = sig;
+  }
   bool light = s.chamberLight == 1;
   if (d->glow) lv_obj_set_style_bg_opa(d->glow, light ? LV_OPA_40 : LV_OPA_0, 0);
   if (d->glass) {

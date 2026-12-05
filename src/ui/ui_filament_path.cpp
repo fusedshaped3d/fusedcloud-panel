@@ -188,6 +188,7 @@ void animTick(lv_timer_t* t) {
   lv_obj_t* view = (lv_obj_t*)lv_timer_get_user_data(t);
   PathData* d = (PathData*)lv_obj_get_user_data(view);
   if (!d) return;
+  if (!motionOn()) return;   // Animations off: no moving parts (each step repaints)
   d->phase += 0.012f * (d->flow ? d->flow : 0);
   bool show = d->flow != 0 && d->actN >= 2 && !lv_obj_has_flag(d->active, LV_OBJ_FLAG_HIDDEN);
   for (int k = 0; k < 5; k++) {

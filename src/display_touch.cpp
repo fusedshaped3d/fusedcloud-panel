@@ -12,7 +12,11 @@
 namespace {
 // 16 MHz is the panel spec, but with the frame buffer in PSRAM (Arduino-ESP32 2.x has no bounce buffers)
 // the LCD runs short of data and the picture shakes. 14 MHz (~34 Hz refresh) leaves headroom.
-constexpr int kDefaultPclkMhz = PCLK_HZ / 1000000 > 14 ? 14 : PCLK_HZ / 1000000;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+constexpr int kDefaultPclkMhz = PCLK_HZ / 1000000;   // bounce buffers feed the LCD: full speed is steady
+#else
+constexpr int kDefaultPclkMhz = PCLK_HZ / 1000000 > 12 ? 12 : PCLK_HZ / 1000000;   // most headroom without bounce buffers
+#endif
 
 // Created in displayTouchBegin() with the pixel clock chosen in Settings (Sleep & screen > Screen clock).
 Arduino_ESP32RGBPanel* rgbpanel = nullptr;
