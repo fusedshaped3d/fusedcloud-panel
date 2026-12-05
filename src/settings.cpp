@@ -33,7 +33,7 @@ void settingsLoad() {
   gSettings.stayOnPrinting = prefs.getBool("slpr", true);
   gSettings.theme = prefs.getUChar("theme", 0);
   gSettings.accent = prefs.getUChar("accent", 0);
-  gSettings.motion = prefs.getBool("motion", true);
+  gSettings.motion = prefs.getBool("mot2", false);   // off by default: fades / moving art cost frame time
   prefs.end();
 }
 
@@ -56,7 +56,7 @@ void settingsSave() {
   prefs.putBool("slpr", gSettings.stayOnPrinting);
   prefs.putUChar("theme", gSettings.theme);
   prefs.putUChar("accent", gSettings.accent);
-  prefs.putBool("motion", gSettings.motion);
+  prefs.putBool("mot2", gSettings.motion);
   prefs.end();
 }
 

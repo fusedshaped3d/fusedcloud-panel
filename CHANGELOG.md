@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.15
+- Faster taps and page changes: buttons no longer shrink with an animation when pressed (that rendered each button through a scaled layer every frame); a white outline shows the press instead.
+- Animations (page fades, moving printer art) off by default - Panel settings > Animations turns them back on. Printer art / filament dots animate at 12 fps.
+
 ## 0.14.14
 - Updates: the panel checks by itself 1 minute after Wi-Fi is up and every 12 hours, and asks "Install now?" once per new version.
 - While installing, a full-screen progress view (taps blocked); one automatic retry if the download drops; result shown if it fails.

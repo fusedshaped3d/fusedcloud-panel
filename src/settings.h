@@ -19,7 +19,7 @@ struct PanelSettings {
   bool popups = true;           // pop-up cards for finished/failed/attention events
   uint8_t theme = 0;            // ui::kThemes index (Midnight, Graphite, OLED black, Ocean, Forest)
   uint8_t accent = 0;           // ui::kAccents index (Blue, Bambu green, Orange, Purple, Teal, Pink)
-  bool motion = true;           // animations (off = calmer, less CPU)
+  bool motion = false;           // animations (off = calmer, less CPU)
 
   bool complete() const { return host.length() && serial.length() && accessCode.length() == 8; }
 };
