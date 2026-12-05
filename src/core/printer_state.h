@@ -76,6 +76,12 @@ struct KlipperInfo {
   bool fwRetraction = false;
   float retractLen = 0, retractSpeed = 0, unretractExtra = 0, unretractSpeed = 0;
   std::vector<std::pair<std::string, bool>> power;   // Moonraker power devices: name, on
+  // mainboard / toolhead boards (Klipper "mcu" objects) and the host computer
+  struct McuInfo { std::string name, chip, version; float freqMhz = 0; int loadPct = -1; };
+  std::vector<McuInfo> mcus;
+  std::string hostCpu, hostOs;
+  int hostMemMb = 0;
+  uint32_t boardsVersion = 0;
   struct HistJob { std::string file, status; long start = 0; int durSec = 0; float filMm = 0; };
   std::vector<HistJob> history;
   uint32_t powerVersion = 0, historyVersion = 0;

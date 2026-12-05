@@ -10,6 +10,7 @@
 #include "net/fused_net.h"
 #include "platform.h"
 
+#include <algorithm>
 #include <deque>
 #include <mutex>
 
@@ -35,8 +36,9 @@ struct PrinterLink::Klipper {
   std::string base, apiKey;
   FusedAuth auth;                 // paired by access code: signed requests through Fused OS
   std::string host, movedHost;    // movedHost: found again at a new IP (main loop saves it)
-  int dport = 0, fails = 0;
-  uint32_t lastHello = 0, lastFind = 0;
+  int dport = 0, pport = 7125, fails = 0;
+  std::string hostname;           // Klipper host name (from /printer/info): found again by mDNS if the IP changes
+  uint32_t lastHello = 0, lastFind = 0, offlineSince = 0;
   std::mutex mu;
   std::deque<MrRequest> outbox;
   std::string queryPath;                       // set by the main loop from the object list
@@ -51,10 +53,21 @@ struct PrinterLink::Klipper {
 };
 
 namespace {
-bool httpPlain(const std::string& base, const std::string& key, const MrRequest& r, std::string& out, bool get);
+bool httpPlain(const std::string& base, const std::string& key, const MrRequest& r, std::string& out, bool get, int* codeOut = nullptr);
 // One Moonraker call: straight to Moonraker, or signed through Fused OS for paired printers.
 bool httpDo(PrinterLink::Klipper* k, const MrRequest& r, std::string& out, bool get) {
-  if (!k->auth.on) return httpPlain(k->base, k->apiKey, r, out, get);
+  if (!k->auth.on) {
+    std::string base;
+    {
+      std::lock_guard<std::mutex> l(k->mu);
+      base = k->base;
+    }
+    int code = 0;
+    bool ok = httpPlain(base, k->apiKey, r, out, get, &code);
+    if (code <= 0) k->fails++;
+    else k->fails = 0;
+    return ok;
+  }
   int code = fusedHttp(k->auth, k->base, get ? "GET" : "POST", r.path, get ? std::string() : r.body, out);
   if (code <= 0) k->fails++;
   else k->fails = 0;
@@ -63,7 +76,25 @@ bool httpDo(PrinterLink::Klipper* k, const MrRequest& r, std::string& out, bool 
 
 // Paired printer unreachable for a while: look it up by its ID (its IP probably changed).
 void fusedRefind(PrinterLink::Klipper* k) {
-  if (!k->auth.on || k->fails < 3 || millis() - k->lastFind < 15000) return;
+  if (k->fails < 3 || millis() - k->lastFind < 15000) return;
+  if (!k->auth.on) {   // plain Moonraker: ask mDNS for "<hostname>.local"
+    std::string hn;
+    {
+      std::lock_guard<std::mutex> l(k->mu);
+      hn = k->hostname;
+    }
+    k->lastFind = millis();
+    std::string ip;
+    if (mdnsResolve(hn, ip) && ip != k->host) {
+      std::lock_guard<std::mutex> l(k->mu);
+      k->host = ip;
+      k->base = "http://" + ip + ":" + std::to_string(k->pport);
+      k->movedHost = ip + ":" + std::to_string(k->pport);
+      k->fails = 0;
+      k->needList = k->needCams = true;
+    }
+    return;
+  }
   k->lastFind = millis();
   std::string host;
   int port = 0;
@@ -92,7 +123,7 @@ void fusedHello(PrinterLink::Klipper* k) {
   fusedHttp(k->auth, k->base, "POST", "/display/hello", body, out);
 }
 
-bool httpPlain(const std::string& base, const std::string& key, const MrRequest& r, std::string& out, bool get) {
+bool httpPlain(const std::string& base, const std::string& key, const MrRequest& r, std::string& out, bool get, int* codeOut) {
   HTTPClient h;
   h.setTimeout(4000);
   if (!h.begin((base + r.path).c_str())) return false;
@@ -106,6 +137,7 @@ bool httpPlain(const std::string& base, const std::string& key, const MrRequest&
   }
   if (code > 0) out = h.getString().c_str();
   h.end();
+  if (codeOut) *codeOut = code;
   return code >= 200 && code < 300;
 }
 
@@ -122,6 +154,16 @@ void klipperTask(void* arg) {
         k->outbox.pop_front();
         haveCmd = true;
       }
+    }
+    bool isOnline;
+    {
+      std::lock_guard<std::mutex> l(k->mu);
+      isOnline = k->online;
+    }
+    if (haveCmd && !isOnline && k->offlineSince && millis() - k->offlineSince > 10000) {
+      std::lock_guard<std::mutex> l(k->mu);   // printer unreachable: say so instead of waiting on timeouts
+      k->error = "Printer offline - command not sent";
+      haveCmd = false;
     }
     if (haveCmd && WiFi.status() == WL_CONNECTED) {
       std::string out;
@@ -149,7 +191,8 @@ void klipperTask(void* arg) {
         k->fetched.push_back({want, out});
       }
     }
-    if (millis() - lastPoll >= 1000 && WiFi.status() == WL_CONNECTED) {
+    // 1 s while online; back off to 3 s while unreachable (each failed try can block up to 4 s)
+    if (millis() - lastPoll >= (isOnline ? 1000u : 3000u) && WiFi.status() == WL_CONNECTED) {
       lastPoll = millis();
       std::string out;
       MrRequest r;
@@ -167,18 +210,28 @@ void klipperTask(void* arg) {
         bool ok = httpDo(k, r, info, true);
         r.path = moonrakerListPath();
         ok = ok && httpDo(k, r, out, true);
+        std::string hn;
+        if (ok) {
+          JsonDocument hd;
+          JsonDocument filt;
+          filt["result"]["hostname"] = true;
+          if (!deserializeJson(hd, info, DeserializationOption::Filter(filt))) hn = hd["result"]["hostname"] | "";
+        }
         std::lock_guard<std::mutex> l(k->mu);
         k->online = ok;
+        k->offlineSince = ok ? 0 : (k->offlineSince ? k->offlineSince : millis());
         if (ok) {
           k->listAnswer = out;
           k->infoAnswer = info;
           k->needList = false;
+          if (!hn.empty()) k->hostname = hn;
         }
       } else if (!qp.empty()) {
         r.path = qp;
         bool ok = httpDo(k, r, out, true);
         std::lock_guard<std::mutex> l(k->mu);
         k->online = ok;
+        k->offlineSince = ok ? 0 : (k->offlineSince ? k->offlineSince : millis());
         if (ok) k->queryAnswer = out;
         else k->needList = true;   // Klipper restarted: objects may have changed
       }
@@ -266,7 +319,8 @@ void PrinterLink::klipperLoop() {
 bool PrinterLink::klipperGet(const std::string& path) {
   if (!kl_) return false;
   std::lock_guard<std::mutex> l(kl_->mu);
-  if (kl_->fetch.size() < 16) kl_->fetch.push_back(path);
+  if (kl_->fetch.size() < 16 && std::find(kl_->fetch.begin(), kl_->fetch.end(), path) == kl_->fetch.end())
+    kl_->fetch.push_back(path);
   return true;
 }
 
@@ -278,6 +332,7 @@ bool PrinterLink::klipperPost(const std::string& path, const std::string& body) 
   r.body = body;
   if (logging_) terminal().sent(path + " " + body, millis() / 1000);
   std::lock_guard<std::mutex> l(kl_->mu);
+  if (kl_->outbox.size() >= 24) kl_->outbox.pop_front();   // never grow without bound while offline
   kl_->outbox.push_back(r);
   return true;
 }
@@ -301,7 +356,8 @@ void PrinterLink::begin(const String& host, const String& serial, const String& 
       kl_->dport = port ? port : 7131;   // paired by access code: Fused OS display port
       kl_->base = "http://" + kl_->host + ":" + std::to_string(kl_->dport) + "/mr";
     } else {
-      kl_->base = "http://" + kl_->host + ":" + std::to_string(port ? port : 7125);
+      kl_->pport = port ? port : 7125;
+      kl_->base = "http://" + kl_->host + ":" + std::to_string(kl_->pport);
       kl_->apiKey = code.c_str();
     }
     kl_->index = index;

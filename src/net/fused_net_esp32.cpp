@@ -22,6 +22,22 @@ void mdnsBegin() {
   if (!mdnsUp) mdnsUp = MDNS.begin(("touch-panel-" + panelDisplayId().substr(8)).c_str());
 }
 
+}  // namespace
+
+bool mdnsResolve(const std::string& hostname, std::string& ip, uint32_t timeoutMs) {
+  if (hostname.empty()) return false;
+  mdnsBegin();
+  if (!mdnsUp) return false;
+  std::string h = hostname;
+  size_t dot = h.find(".local");
+  if (dot != std::string::npos) h = h.substr(0, dot);
+  IPAddress a = MDNS.queryHost(h.c_str(), timeoutMs);
+  if (a == IPAddress(0, 0, 0, 0)) return false;
+  ip = a.toString().c_str();
+  return true;
+}
+
+namespace {
 long nowUnix() {
   time_t t = time(nullptr);
   return t > 1600000000 ? (long)t : 0;   // 0 = not synced yet

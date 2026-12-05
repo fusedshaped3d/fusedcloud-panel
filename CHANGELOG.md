@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.3
+- System page: new Boards card with mainboard and toolhead/CAN boards (chip, MHz, load, firmware) and the host computer (CPU, memory, OS).
+- Reconnect: plain Klipper printers whose IP changed are found again by their mDNS name and the new address is saved; polling backs off to 3 s while a printer is unreachable; commands sent while offline report "Printer offline" instead of hanging; queues are capped and duplicate requests dropped.
+
 ## 0.14.2
 - Remaining print time now follows speed changes at once (rescaled by the current speed factor).
 - Pop-ups: the same alert shows once, text is shortened, and an X closes it.

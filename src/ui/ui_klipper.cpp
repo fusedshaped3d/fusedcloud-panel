@@ -1909,6 +1909,31 @@ void buildSystem(lv_obj_t* p) {
     K.powerAsked = true;
     slotP()->link.klipperGet("/machine/device_power/devices");
     slotP()->link.klipperGet("/server/history/list?limit=10&order=desc");
+    slotP()->link.klipperGet(moonrakerBoardsPath(k));
+    slotP()->link.klipperGet("/machine/system_info");
+  }
+  // boards: mainboard, toolhead / CAN boards, host computer
+  {
+    lv_obj_t* bt = flexTile(L, half);
+    label(bt, LV_SYMBOL_SETTINGS "  Boards", &lv_font_montserrat_16, cText());
+    std::string b;
+    for (const auto& m : k.mcus) {
+      b += m.name + ": " + (m.chip.empty() ? std::string("?") : m.chip);
+      if (m.freqMhz > 0) b += "  " + std::to_string((int)lroundf(m.freqMhz)) + " MHz";
+      if (m.loadPct >= 0) b += "  load " + std::to_string(m.loadPct) + "%";
+      if (!m.version.empty()) b += "\n   fw " + m.version;
+      b += "\n";
+    }
+    if (!k.hostCpu.empty() || !k.hostOs.empty())
+      b += "Host: " + k.hostCpu + (k.hostMemMb ? "  " + std::to_string(k.hostMemMb) + " MB" : "") +
+           (k.hostOs.empty() ? "" : "\n   " + k.hostOs);
+    if (b.empty()) b = k.klippyState == "ready" ? "Reading..." : "Shown when Klipper is ready";
+    while (!b.empty() && b.back() == '\n') b.pop_back();
+    lv_obj_set_style_text_line_space(wrapLabel(bt, b, in, &lv_font_montserrat_14, cMuted()), 3, 0);
+    btn(bt, LV_SYMBOL_REFRESH " Refresh", cCard2(), 120, 38, [] {
+      slotP()->link.klipperGet(moonrakerBoardsPath(KI()));
+      slotP()->link.klipperGet("/machine/system_info");
+    });
   }
   if (!k.power.empty()) {
     lv_obj_t* pw = flexTile(L, half);
@@ -2017,7 +2042,7 @@ uint32_t sigOf() {
       for (auto& a : k.healthAlerts) mix(a);
       for (auto& t : k.maintTasks) mix(t.id + t.label);
       break;
-    case kSystem: mix(std::to_string(k.updatesVersion) + k.klippyMessage + "/" + std::to_string(k.powerVersion) + "/" + std::to_string(k.historyVersion)); break;
+    case kSystem: mix(std::to_string(k.updatesVersion) + k.klippyMessage + "/" + std::to_string(k.powerVersion) + "/" + std::to_string(k.historyVersion) + "/" + std::to_string(k.boardsVersion)); break;
     case kMove: mix(std::to_string(k.activeTool)); break;
     default: break;
   }

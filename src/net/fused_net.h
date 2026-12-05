@@ -15,5 +15,7 @@ struct FusedAuth {
 int fusedHttp(FusedAuth& a, const std::string& base, const char* method, const std::string& path, const std::string& body,
               std::string& out, int timeoutMs = 4000);
 // Find a printer by its permanent ID on the LAN (mDNS _fused._tcp). host/port out.
+// Look up "<hostname>.local" (plain Klipper printers whose IP changed). Empty / not found -> false.
+bool mdnsResolve(const std::string& hostname, std::string& ip, uint32_t timeoutMs = 2000);
 bool fusedFind(const std::string& printerId, std::string& host, int& dport, uint32_t timeoutMs = 2500);
 bool fusedAuthFrom(FusedAuth& a, const std::string& printerId, const std::string& tokenB64);

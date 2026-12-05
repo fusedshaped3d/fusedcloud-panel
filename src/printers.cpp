@@ -52,7 +52,7 @@ void Printers::loop() {
     PrinterSlot& s = slots_[i];
     s.link.loop();
     std::string moved = s.link.takeMovedHost();
-    if (!moved.empty()) {   // paired Fused OS printer got a new IP: remember it
+    if (!moved.empty()) {   // printer found again at a new IP (Fused ID or mDNS name): remember it
       size_t c = moved.rfind(':');
       s.cfg.host = moved.substr(0, c);
       s.cfg.port = atoi(moved.c_str() + c + 1);

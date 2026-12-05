@@ -41,6 +41,13 @@ std::string urlEncode(const std::string& v) {
 
 std::string moonrakerListPath() { return "/printer/objects/list"; }
 
+std::string moonrakerBoardsPath(const KlipperInfo& k) {
+  std::string p = "/printer/objects/query?mcu";
+  for (const std::string& o : k.objects)
+    if (startsWith(o, "mcu ")) p += "&" + urlEncode(o);
+  return p;
+}
+
 std::string moonrakerQueryPath(const KlipperInfo& k) {
   std::vector<std::string> q = {"webhooks", "print_stats", "virtual_sdcard", "display_status", "heater_bed",
                                 "toolhead", "gcode_move", "fan", "idle_timeout", "exclude_object"};
@@ -904,6 +911,39 @@ bool moonrakerApplyFetch(const std::string& path, const char* body, size_t len, 
     k.power.clear();
     for (JsonObjectConst dv : r["devices"].as<JsonArrayConst>()) k.power.push_back({str(dv["device"]), str(dv["status"]) == "on"});
     k.powerVersion++;
+    return true;
+  }
+  if (startsWith(path, "/printer/objects/query?mcu")) {   // mainboard + toolhead boards
+    k.mcus.clear();
+    for (JsonPairConst kv : r["status"].as<JsonObjectConst>()) {
+      std::string n = kv.key().c_str();
+      if (n != "mcu" && !startsWith(n, "mcu ")) continue;
+      JsonObjectConst m = kv.value();
+      KlipperInfo::McuInfo mi;
+      mi.name = n == "mcu" ? "Mainboard" : n.substr(4);
+      mi.chip = str(m["mcu_constants"]["MCU"]);
+      mi.version = str(m["mcu_version"]);
+      JsonObjectConst ls = m["last_stats"];
+      mi.freqMhz = (ls["freq"] | 0.f) / 1e6f;
+      float avg = ls["mcu_task_avg"] | -1.f, sd = ls["mcu_task_stddev"] | 0.f;
+      if (avg >= 0) mi.loadPct = (int)lroundf((avg + 3 * sd) / 0.0025f * 100);   // same load formula Mainsail uses
+      if (mi.loadPct > 100) mi.loadPct = 100;
+      if (n == "mcu") k.mcus.insert(k.mcus.begin(), mi);
+      else k.mcus.push_back(mi);
+    }
+    k.boardsVersion++;
+    return true;
+  }
+  if (startsWith(path, "/machine/system_info")) {   // the Raspberry Pi / host computer
+    JsonObjectConst si = r["system_info"];
+    JsonObjectConst cpu = si["cpu_info"];
+    k.hostCpu = str(cpu["model"]);
+    if (k.hostCpu.empty()) k.hostCpu = str(cpu["cpu_desc"]);
+    std::string proc = str(cpu["processor"]);
+    if (!proc.empty() && k.hostCpu.find(proc) == std::string::npos) k.hostCpu += (k.hostCpu.empty() ? "" : ", ") + proc;
+    k.hostMemMb = (int)((cpu["total_memory"] | 0.0) / 1024);
+    k.hostOs = str(si["distribution"]["name"]);
+    k.boardsVersion++;
     return true;
   }
   if (startsWith(path, "/server/history/list")) {

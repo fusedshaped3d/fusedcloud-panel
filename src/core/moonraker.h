@@ -22,7 +22,8 @@ struct MrRequest {
 };
 
 // --- polling
-std::string moonrakerListPath();                              // /printer/objects/list
+std::string moonrakerListPath();
+std::string moonrakerBoardsPath(const KlipperInfo& k);   // "mcu" + "mcu <name>" objects: board chip, firmware, load                              // /printer/objects/list
 std::string moonrakerQueryPath(const KlipperInfo& k);         // /printer/objects/query?...
 // Apply answers. Return false if the JSON is not a valid Moonraker answer.
 bool moonrakerApplyList(const char* json, size_t len, PrinterState& s);
