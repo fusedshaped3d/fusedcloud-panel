@@ -155,7 +155,7 @@ void urlDialog() {
   lv_obj_set_size(ta, 780, 48);
   lv_obj_align(ta, LV_ALIGN_TOP_MID, 0, 36);
   lv_textarea_set_text(ta, s->cfg.camUrl.empty() ? "http://" : s->cfg.camUrl.c_str());
-  lv_obj_t* kb = lv_keyboard_create(bg);
+  lv_obj_t* kb = keyboard(bg);
   lv_obj_set_size(kb, 800, 300);
   lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_keyboard_set_textarea(kb, ta);

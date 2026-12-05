@@ -416,7 +416,7 @@ void buildConsole(lv_obj_t* sec) {
   lv_obj_t* clr = button(termChips, LV_SYMBOL_TRASH, cCard2(), 52, 48);
   onClick(clr, [] { terminal().clear(); });
 
-  termKb = lv_keyboard_create(sec);
+  termKb = keyboard(sec);
   lv_obj_set_size(termKb, kContentW, 190);
   lv_obj_align(termKb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_keyboard_set_mode(termKb, LV_KEYBOARD_MODE_TEXT_UPPER);

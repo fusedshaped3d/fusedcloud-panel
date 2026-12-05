@@ -251,10 +251,12 @@ void otaSetManifestUrl(const std::string& url) {
 void otaAllowWebUpload(bool on) { webUntil = on ? millis() + 600000UL : 0; }
 bool otaWebUploadAllowed() { return webAllowed(); }
 
+void otaBeat();   // main.cpp hang watch
+
 void otaBegin() {
   ArduinoOTA.setHostname("touch-panel");
   ArduinoOTA.onStart([] { setInfo(OtaState::Installing, 0, "From a computer"); });
-  ArduinoOTA.onProgress([](unsigned int p, unsigned int t) { setInfo(OtaState::Installing, t ? (int)(p * 100ULL / t) : 0, ""); });
+  ArduinoOTA.onProgress([](unsigned int p, unsigned int t) { otaBeat(); setInfo(OtaState::Installing, t ? (int)(p * 100ULL / t) : 0, ""); });
   ArduinoOTA.onEnd([] { setInfo(OtaState::Done, 100, "Updated. Restarting..."); });
   ArduinoOTA.onError([](ota_error_t) { setInfo(OtaState::Failed, 0, "Upload from a computer failed"); });
   server.on("/", HTTP_GET, handleRoot);

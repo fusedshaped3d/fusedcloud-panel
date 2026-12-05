@@ -94,6 +94,40 @@ void pressFeedback(lv_obj_t* o) {
   lv_obj_set_style_transition(o, &tr, LV_STATE_PRESSED);
 }
 
+// Keys (keyboard, numpad, code pad): big flat keys, instant blue on press, no press animation
+// (animations redraw large areas, which on this RGB panel showed as flicker while typing).
+void styleKeys(lv_obj_t* m, const lv_font_t* font) {
+  lv_obj_set_style_bg_color(m, cBg(), 0);
+  lv_obj_set_style_bg_opa(m, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(m, 0, 0);
+  lv_obj_set_style_pad_all(m, 6, 0);
+  lv_obj_set_style_pad_row(m, 6, 0);
+  lv_obj_set_style_pad_column(m, 6, 0);
+  lv_obj_set_style_bg_color(m, cCard2(), LV_PART_ITEMS);
+  lv_obj_set_style_bg_opa(m, LV_OPA_COVER, LV_PART_ITEMS);
+  lv_obj_set_style_text_color(m, cText(), LV_PART_ITEMS);
+  lv_obj_set_style_text_font(m, font, LV_PART_ITEMS);
+  lv_obj_set_style_radius(m, 10, LV_PART_ITEMS);
+  lv_obj_set_style_border_width(m, 0, LV_PART_ITEMS);
+  lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
+  lv_obj_set_style_outline_width(m, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
+  lv_obj_set_style_transition(m, nullptr, LV_PART_ITEMS);
+  lv_obj_set_style_transition(m, nullptr, LV_PART_ITEMS | LV_STATE_PRESSED);
+  lv_obj_set_style_transform_width(m, 0, LV_PART_ITEMS | LV_STATE_PRESSED);
+  lv_obj_set_style_transform_height(m, 0, LV_PART_ITEMS | LV_STATE_PRESSED);
+  lv_obj_set_style_bg_color(m, cBlue(), LV_PART_ITEMS | LV_STATE_PRESSED);
+  lv_obj_set_style_text_color(m, lv_color_white(), LV_PART_ITEMS | LV_STATE_PRESSED);
+  lv_obj_set_style_bg_color(m, cCard(), LV_PART_ITEMS | LV_STATE_CHECKED);   // mode keys (ABC, 1#, shift)
+  lv_obj_set_style_text_color(m, cBlue(), LV_PART_ITEMS | LV_STATE_CHECKED);
+}
+
+lv_obj_t* keyboard(lv_obj_t* parent) {
+  lv_obj_t* kb = lv_keyboard_create(parent);
+  lv_keyboard_set_popovers(kb, false);   // the pop-up key preview redraws a big area each tap
+  styleKeys(kb, &lv_font_montserrat_20);
+  return kb;
+}
+
 lv_obj_t* button(lv_obj_t* parent, const char* text, lv_color_t bg, int w, int h, const lv_font_t* font) {
   lv_obj_t* b = lv_button_create(parent);
   lv_obj_set_size(b, w, h);

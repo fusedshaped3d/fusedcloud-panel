@@ -2,6 +2,11 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.11
+- Keyboards and number pads: bigger flat keys, instant blue on press, no key pop-ups or press animations (less redraw, no flicker while typing). One style for every keyboard.
+- Hang watch: if start-up or the screen freezes for 20 s (e.g. stuck at the logo), the panel restarts by itself and the report says "FROZE" and the step it hung in.
+- Memory on the serial log every 30 s.
+
 ## 0.14.10
 - Touch: read every 10 ms instead of once per frame; main loop sleeps 2 ms instead of 5.
 - No more screen freezes while a Bambu printer is offline: the TLS / MQTT connect runs in the background.

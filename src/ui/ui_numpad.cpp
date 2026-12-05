@@ -36,14 +36,12 @@ lv_obj_t* keypad(lv_obj_t* parent, const char** map, int w, int h) {
   lv_obj_t* pad = lv_buttonmatrix_create(parent);
   lv_buttonmatrix_set_map(pad, map);
   lv_obj_set_size(pad, w, h);
+  styleKeys(pad, &lv_font_montserrat_28);
   lv_obj_set_style_bg_opa(pad, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_border_width(pad, 0, 0);
   lv_obj_set_style_pad_all(pad, 0, 0);
-  lv_obj_set_style_pad_gap(pad, 8, 0);
-  lv_obj_set_style_bg_color(pad, cCard2(), LV_PART_ITEMS);
-  lv_obj_set_style_text_font(pad, &lv_font_montserrat_28, LV_PART_ITEMS);
-  lv_obj_set_style_text_color(pad, cText(), LV_PART_ITEMS);
-  lv_obj_set_style_radius(pad, 12, LV_PART_ITEMS);
+  lv_obj_set_style_pad_row(pad, 10, 0);
+  lv_obj_set_style_pad_column(pad, 10, 0);
+  lv_obj_set_style_radius(pad, 14, LV_PART_ITEMS);
   return pad;
 }
 

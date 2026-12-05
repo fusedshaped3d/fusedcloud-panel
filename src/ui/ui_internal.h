@@ -51,6 +51,9 @@ constexpr int kContentH = 480 - kStatusH - 2 * kPad; // 408
 lv_obj_t* box(lv_obj_t* parent, int w, int h);              // transparent container
 lv_obj_t* card(lv_obj_t* parent, int w, int h);             // rounded panel
 lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, lv_color_t color);
+// On-screen keyboard with the panel's key style (use instead of lv_keyboard_create)
+lv_obj_t* keyboard(lv_obj_t* parent);
+void styleKeys(lv_obj_t* buttonMatrix, const lv_font_t* font);
 lv_obj_t* button(lv_obj_t* parent, const char* text, lv_color_t bg, int w, int h,
                  const lv_font_t* font = &lv_font_montserrat_16);
 lv_obj_t* segmented(lv_obj_t* parent, const char** map, int w, int h = 48);

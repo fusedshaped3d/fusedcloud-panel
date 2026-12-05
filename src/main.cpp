@@ -24,7 +24,25 @@ void discoveryLoop();
 
 // ---------------------------------------------------------------- boot report
 // Survives a crash / watchdog / brownout reset (not a power cut): which start-up step was running.
-RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcCrashes, rtcStage, rtcMinInternal;
+RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcCrashes, rtcStage, rtcMinInternal, rtcHung;
+static uint32_t prevHung = 0;
+// Hang watch: the UI task beats; if it stops for 20 s (stuck at the logo, a blocking call, a deadlock) the
+// panel restarts by itself and the report says where it hung - instead of a frozen screen.
+static volatile uint32_t lastBeat = 0;
+static volatile bool watchOff = false;
+static inline void beat() { lastBeat = millis(); }
+void otaBeat() { beat(); }   // long uploads from a computer run inside loop()
+static void hangWatch(void*) {
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    if (!watchOff && lastBeat && millis() - lastBeat > 20000) {
+      rtcHung = 1;
+      Serial.printf("[watch] UI task stuck for 20 s at step %u - restarting\n", (unsigned)rtcStage);
+      Serial.flush();
+      abort();
+    }
+  }
+}
 static uint32_t prevMinInternal = 0;
 static uint32_t prevStage = 0;
 static esp_reset_reason_t bootReason;
@@ -82,6 +100,7 @@ static bool isCrash(esp_reset_reason_t r) {
   return r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT || r == ESP_RST_BROWNOUT;
 }
 static void stage(uint32_t n) {
+  beat();
   if (n >= kStageCount) n = 0;
   rtcStage = n;
   rtcMinInternal = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
@@ -91,10 +110,10 @@ static void stage(uint32_t n) {
 }
 static void bootReport(int firstLine, bool full) {
   char b[120];
-  snprintf(b, sizeof b, "Last restart: %s", reasonText(bootReason));
+  snprintf(b, sizeof b, "Last restart: %s", prevHung ? "FROZE (no response for 20 s)" : reasonText(bootReason));
   diagLine(firstLine, b, isCrash(bootReason) ? 0xF800 : 0xFFFF);
   if (isCrash(bootReason)) {
-    snprintf(b, sizeof b, "It stopped during: %s  (%u times in a row)", kStages[prevStage < kStageCount ? prevStage : 0],
+    snprintf(b, sizeof b, prevHung ? "It hung during: %s  (%u times in a row)" : "It stopped during: %s  (%u times in a row)", kStages[prevStage < kStageCount ? prevStage : 0],
              (unsigned)rtcCrashes);
     diagLine(firstLine + 1, b, 0xFFE0);
   }
@@ -162,12 +181,18 @@ void setup() {
   bootReason = esp_reset_reason();
   if (rtcMagic != 0xF05EDC10) { rtcMagic = 0xF05EDC10; rtcCrashes = 0; rtcStage = 0; }
   prevStage = rtcStage;
+  prevHung = rtcHung;
+  rtcHung = 0;
+  beat();
   prevMinInternal = rtcMinInternal;
   // Internal RAM (~300 KB) is what Wi-Fi, timers and task stacks need. ESP32 Arduino puts every allocation
   // up to 4 KB there - so thousands of small LVGL objects filled it and Wi-Fi crashed (esp_timer_create /
   // os_timer_setfn: ESP_ERR_NO_MEM). Send everything bigger than 32 bytes to the 8 MB PSRAM first instead;
   // drivers that need internal RAM ask for it explicitly and still get it.
   if (psramFound()) heap_caps_malloc_extmem_enable(32);
+  // Watchdog on the UI task: if start-up or the main loop hangs for 20 s (e.g. stuck at the logo), the
+  // panel restarts by itself and the crash report shows the step and where it hung (task watchdog).
+  xTaskCreatePinnedToCore(hangWatch, "hangwatch", 3072, nullptr, configMAX_PRIORITIES - 2, nullptr, 0);
   rtcCrashes = isCrash(bootReason) ? rtcCrashes + 1 : 0;
   Serial.printf("\n[boot] FusedCloud panel %s, reset: %s, previous step: %s, crashes in a row: %u\n",
                 kPanelFirmwareVersion, reasonText(bootReason), kStages[prevStage < kStageCount ? prevStage : 0], (unsigned)rtcCrashes);
@@ -197,12 +222,13 @@ void setup() {
                     : "Send a photo of this screen. Press RESET to try again.", 0xFFE0);
     diagLine(8, "Serial log: 115200 baud on the UART1 USB-C port.", 0x8410);
     rtcCrashes = 0;   // the next reset is a normal attempt
+    watchOff = true;
     for (;;) delay(1000);
   }
   if (isCrash(bootReason)) {   // show what happened for a moment
     diagClear();
     bootReport(0, true);
-    delay(2500);
+    for (int i = 0; i < 25; i++) { delay(100); beat(); }
   }
 
   stage(3);
@@ -214,7 +240,7 @@ void setup() {
     WiFi.mode(WIFI_STA);
     WiFi.setTxPower(WIFI_POWER_11dBm);
   }
-  wifiBootConnect(5000, [] { lv_timer_handler(); });   // keeps the animation running; the UI retries Wi-Fi itself
+  wifiBootConnect(5000, [] { lv_timer_handler(); beat(); });   // keeps the animation running; the UI retries Wi-Fi itself
   stage(5);
   timeSyncBegin(settings().tzOffsetMin);   // SNTP syncs whenever Wi-Fi comes up
   otaBegin();
@@ -228,6 +254,15 @@ void setup() {
 }
 
 void loop() {
+  beat();
+  static uint32_t memLog = 0;
+  if (millis() - memLog > 30000) {   // memory on the serial log every 30 s (find leaks / low memory)
+    memLog = millis();
+    Serial.printf("[mem] internal free %u (lowest %u, largest block %u), PSRAM free %u\n",
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)ESP.getFreePsram());
+  }
   static bool settled = false;
   if (!settled && millis() > 60000) {   // a minute without a crash: forget earlier crashes
     settled = true;
@@ -245,6 +280,7 @@ void loop() {
 
   if (uiPortalRequested()) {
     showMessage("Setup portal open\n\nJoin Wi-Fi \"BambuPanel-XXXX\" on your phone.");
+    watchOff = true;   // the phone portal waits for the user
     wifiSetup(true);
     ESP.restart();
   }

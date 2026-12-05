@@ -494,7 +494,7 @@ void wifiPassword(const std::string& ssid, bool secure) {
   lv_obj_align(ok, LV_ALIGN_TOP_RIGHT, -10, 40);
   lv_obj_t* cancel = button(bg, "Cancel", cCard2(), 96, 48);
   lv_obj_align(cancel, LV_ALIGN_TOP_RIGHT, -118, 40);
-  lv_obj_t* kb = lv_keyboard_create(bg);
+  lv_obj_t* kb = keyboard(bg);
   lv_obj_set_size(kb, 800, 330);
   lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_keyboard_set_textarea(kb, ta);
@@ -751,7 +751,7 @@ void buildUpdates() {
     lv_obj_align(ok, LV_ALIGN_TOP_RIGHT, -10, 40);
     lv_obj_t* cancel = button(bg, "Cancel", cCard2(), 96, 48);
     lv_obj_align(cancel, LV_ALIGN_TOP_RIGHT, -118, 40);
-    lv_obj_t* kb = lv_keyboard_create(bg);
+    lv_obj_t* kb = keyboard(bg);
     lv_obj_set_size(kb, 800, 330);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, ta);
@@ -935,7 +935,7 @@ void fusedPairDialog() {
   std::string me = "This display: " + panelDisplayId() + "   MAC " + panelMac() + "   No IP address needed: the printer is found by its ID.";
   pairStatus(me, cMuted(), false);
 
-  Pu.kb = lv_keyboard_create(Pu.bg);
+  Pu.kb = keyboard(Pu.bg);
   static const char* kCodeMap[] = {"A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "\n",
                                    "M", "N", "P", "Q", "R", "S", "T", "U", "V", "W", "\n",
                                    "X", "Y", "Z", "2", "3", "4", "5", "6", "7", "8", "\n",

@@ -379,7 +379,7 @@ void printerEditor(int index) {
     lv_obj_set_style_text_color(edError, cBlue(), 0);
   }
 
-  edKb = lv_keyboard_create(editor);
+  edKb = keyboard(editor);
   lv_obj_set_size(edKb, 800, 200);
   lv_obj_align(edKb, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_obj_set_style_bg_color(edKb, cCard(), 0);

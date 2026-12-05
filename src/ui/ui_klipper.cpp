@@ -1406,7 +1406,7 @@ void macroDialog(const std::string& m) {
   lv_obj_set_style_pad_all(form, 0, 0);
   lv_obj_set_flex_flow(form, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_set_style_pad_gap(form, 8, 0);
-  lv_obj_t* kb = lv_keyboard_create(bg);
+  lv_obj_t* kb = keyboard(bg);
   lv_obj_set_size(kb, 776, 250);
   lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
   auto addField = [&](const std::string& name, const std::string& def, int w) {
@@ -1486,7 +1486,7 @@ void buildMacros(lv_obj_t* p) {
   lv_textarea_set_text(ta, macroSearch.c_str());
   lv_obj_set_size(ta, 340, 44);
   onEvent(ta, LV_EVENT_FOCUSED, [ta](lv_event_t*) {
-    lv_obj_t* kb = lv_keyboard_create(K.root);
+    lv_obj_t* kb = keyboard(K.root);
     lv_obj_set_size(kb, kW, 240);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
     lv_keyboard_set_textarea(kb, ta);
@@ -1571,7 +1571,7 @@ void buildConsole(lv_obj_t* p) {
     lv_obj_align(kbw, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_pad_all(kbw, 0, 0);
     lv_obj_set_style_border_width(kbw, 0, 0);
-    lv_obj_t* kb = lv_keyboard_create(kbw);
+    lv_obj_t* kb = keyboard(kbw);
     lv_obj_set_size(kb, 800, 280);
     lv_keyboard_set_textarea(kb, ta);
     onEvent(kb, LV_EVENT_READY, [kbw, ta](lv_event_t*) {
