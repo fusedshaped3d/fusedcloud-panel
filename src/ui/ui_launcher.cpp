@@ -9,6 +9,7 @@
 //
 // Every printer screen has a home button (top left) that comes back here.
 #include <algorithm>
+#include <cstring>
 #include <cmath>
 
 #include "../platform.h"
@@ -321,18 +322,19 @@ void refreshMachines() {
   for (Card& c : Lc.cards) {
     if (c.printer >= printers().count()) continue;
     lv_color_t col;
-    lv_label_set_text(c.pillLbl, stateText(c.printer, col));
-    lv_obj_set_style_bg_color(c.pill, col, 0);
+    const char* st = stateText(c.printer, col);
+    if (strcmp(lv_label_get_text(c.pillLbl), st)) lv_label_set_text(c.pillLbl, st);   // repaint only on change
+    if (!lv_color_eq(lv_obj_get_style_bg_color(c.pill, 0), col)) lv_obj_set_style_bg_color(c.pill, col, 0);
     const PrinterState& s = printers().slot(c.printer).link.state();
     int pct = s.isPrinting() ? std::max(0, s.progress) : 0;
     lv_bar_set_value(c.bar, pct, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(c.bar, col, LV_PART_INDICATOR);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(c.bar, LV_PART_INDICATOR), col)) lv_obj_set_style_bg_color(c.bar, col, LV_PART_INDICATOR);
     std::string d;
     std::string why = printers().slot(c.printer).link.offlineReason();
     if (!why.empty()) d = why;   // offline: say why (wrong IP, refused, wrong code ...)
     else if (s.isPrinting()) d = std::to_string(pct) + "%  •  " + fmtDuration(std::max(0, s.remainingMin)) + " left";
     else d = "Nozzle " + fmtTemp(s.nozzle) + "   Bed " + fmtTemp(s.bed);
-    lv_label_set_text(c.detail, d.c_str());
+    if (strcmp(lv_label_get_text(c.detail), d.c_str())) lv_label_set_text(c.detail, d.c_str());   // redraw only on change
     printerArtSet(c.art, s);
   }
 }
@@ -383,7 +385,9 @@ void buildMachines() {
     noClick(k.bar);
     k.detail = label(c, "", &lv_font_montserrat_14, cMuted());
     lv_obj_set_width(k.detail, 200);
-    lv_label_set_long_mode(k.detail, LV_LABEL_LONG_SCROLL_CIRCULAR);   // long "why offline" texts scroll
+    // still text (2 lines, "..."): a scrolling label redraws the screen non-stop - slow and shaky on this panel
+    lv_label_set_long_mode(k.detail, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(k.detail, 36);
     lv_obj_align(k.detail, LV_ALIGN_BOTTOM_LEFT, 0, -8);
     lv_obj_t* edit = button(c, LV_SYMBOL_EDIT, cCard2(), 44, 36);
     lv_obj_align(edit, LV_ALIGN_BOTTOM_RIGHT, 6, 6);

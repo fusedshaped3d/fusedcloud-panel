@@ -2,6 +2,12 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.16
+- Fix slow / shaking screen while a printer can't connect: the scrolling "why offline" text redrew the screen non-stop (now still, 2 lines).
+- Printer cards and pictures repaint only when something changes (before: every card twice a second).
+- Moving printer art / filament dots only with Animations on.
+- Screen clock default 12 MHz on this framework (most headroom). The 0.15 beta (bounce buffers) uses 16 MHz.
+
 ## 0.14.15
 - Faster taps and page changes: buttons no longer shrink with an animation when pressed (that rendered each button through a scaled layer every frame); a white outline shows the press instead.
 - Animations (page fades, moving printer art) off by default - Panel settings > Animations turns them back on. Printer art / filament dots animate at 12 fps.
