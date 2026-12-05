@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.8
+- Fix shaking / sideways-jumping picture on the Waveshare 7": LVGL now draws in internal RAM (only finished pixels go to the PSRAM frame buffer), pixel clock 14 MHz by default, refresh every 30 ms.
+- Sleep & screen > Screen clock: 12 / 14 / 16 MHz (restart). Pick 12 if the picture still moves.
+
 ## 0.14.7
 - Fix: Wi-Fi crash after the UI was built (os_timer_setfn -> esp_timer_create: ESP_ERR_NO_MEM). Allocations over 32 bytes now go to PSRAM first, so LVGL objects no longer fill the ~300 KB internal RAM that Wi-Fi and timers need. Same root cause as the original ESP_ERR_NO_MEM / esp_timer_create reports.
 - Boot log and safe mode show internal RAM free / lowest point.

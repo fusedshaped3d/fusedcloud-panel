@@ -10,7 +10,7 @@
 #define LV_USE_STDLIB_STRING LV_STDLIB_CLIB
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 
-#define LV_DEF_REFR_PERIOD 20
+#define LV_DEF_REFR_PERIOD 30   // ~33 fps: less PSRAM traffic, steadier RGB panel
 #define LV_DPI_DEF 160
 
 #define LV_USE_LOG 0

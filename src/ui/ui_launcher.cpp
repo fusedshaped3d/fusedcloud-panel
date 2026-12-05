@@ -12,6 +12,7 @@
 #include <cmath>
 
 #include "../platform.h"
+#include "../display_touch.h"
 #include "../printers.h"
 #include "../settings.h"
 #include "ui_internal.h"
@@ -985,6 +986,22 @@ void buildSleep() {
   lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
   lv_obj_t* now = button(c, LV_SYMBOL_EYE_CLOSE "  Sleep now", cBlue(), 200, 48);
   onClick(now, [] { uiSleepNow(); });
+  // LCD pixel clock: lower = steadier picture (the LCD reads its image from PSRAM), higher = smoother animation
+  label(c, "Screen clock (if the picture shakes, pick a lower one)", &lv_font_montserrat_16, cText());
+  static const int mhz[] = {12, 14, 16};
+  static const char* m3[] = {"12 MHz  most stable", "14 MHz  default", "16 MHz  fastest", ""};
+  lv_obj_t* s3 = segmented(c, m3, 740, 48);
+  for (int i = 0; i < 3; i++)
+    if (mhz[i] == displayPclkMhz()) lv_buttonmatrix_set_button_ctrl(s3, i, LV_BUTTONMATRIX_CTRL_CHECKED);
+  onEvent(s3, LV_EVENT_VALUE_CHANGED, [](lv_event_t* e) {
+    uint32_t i = lv_buttonmatrix_get_selected_button((lv_obj_t*)lv_event_get_target(e));
+    if (i >= 3 || mhz[i] == displayPclkMhz()) return;
+    int v = mhz[i];
+    confirm("Restart with the new screen clock?", "The panel restarts in a few seconds.", "Restart", cBlue(), [v] {
+      displaySetPclkMhz(v);
+      panelRestart();
+    });
+  });
 }
 
 void buildStorage() {

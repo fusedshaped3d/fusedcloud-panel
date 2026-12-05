@@ -139,6 +139,8 @@ uint32_t freePsramKb() { return 6420; }
 uint32_t uptimeSec() { return gUp; }
 void panelRestart() {}
 void setBacklightPct(uint8_t) {}
+int displayPclkMhz() { return 14; }
+void displaySetPclkMhz(int) {}
 void timeSyncBegin(int) {}
 uint32_t epochNow() { return gEpoch0 + gMs / 1000; }
 bool localTimeHM(int m, char* out, size_t n) {

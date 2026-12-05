@@ -15,3 +15,5 @@ bool touchPoint(int& x, int& y);   // raw GT911 read (hardware test)
 bool displayReady();
 int displayError();        // 0 ok, 1 no PSRAM, 2 RGB panel failed, 3 draw buffers
 void blinkError(int n);   // flash the backlight n times (no picture available)
+int displayPclkMhz();             // LCD pixel clock in use
+void displaySetPclkMhz(int mhz);  // saved; used from the next start

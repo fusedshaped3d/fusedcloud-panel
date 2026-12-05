@@ -3,23 +3,21 @@
 #include <Arduino.h>
 #include <Arduino_GFX_Library.h>
 #include <esp_heap_caps.h>
+#include <Preferences.h>
 #include <Wire.h>
 #include <lvgl.h>
 
 #include "board_pins.h"
 
 namespace {
+// 16 MHz is the panel spec, but with the frame buffer in PSRAM (Arduino-ESP32 2.x has no bounce buffers)
+// the LCD runs short of data and the picture shakes. 14 MHz (~34 Hz refresh) leaves headroom.
+constexpr int kDefaultPclkMhz = PCLK_HZ / 1000000 > 14 ? 14 : PCLK_HZ / 1000000;
 
-Arduino_ESP32RGBPanel* rgbpanel = new Arduino_ESP32RGBPanel(
-    PIN_DE, PIN_VSYNC, PIN_HSYNC, PIN_PCLK,
-    PIN_R0, PIN_R1, PIN_R2, PIN_R3, PIN_R4,
-    PIN_G0, PIN_G1, PIN_G2, PIN_G3, PIN_G4, PIN_G5,
-    PIN_B0, PIN_B1, PIN_B2, PIN_B3, PIN_B4,
-    0 /* hsync_polarity */, HSYNC_FRONT, HSYNC_PULSE, HSYNC_BACK,
-    0 /* vsync_polarity */, VSYNC_FRONT, VSYNC_PULSE, VSYNC_BACK,
-    1 /* pclk_active_neg */, PCLK_HZ);
-
-Arduino_RGB_Display* gfx = new Arduino_RGB_Display(SCREEN_W, SCREEN_H, rgbpanel, 0, true);
+// Created in displayTouchBegin() with the pixel clock chosen in Settings (Sleep & screen > Screen clock).
+Arduino_ESP32RGBPanel* rgbpanel = nullptr;
+Arduino_RGB_Display* gfx = nullptr;
+int pclkMhz = 0;
 
 // --- minimal GT911 driver (the library called pinMode/digitalWrite on the "-1" reset pin of the
 // Waveshare board -> gpio_set_level(227) errors and a crash). Reset is done by the caller.
@@ -142,6 +140,13 @@ void setBacklight(uint8_t percent) {
 }
 
 bool displayReady() { return panelUp; }
+int displayPclkMhz() { return pclkMhz ? pclkMhz : kDefaultPclkMhz; }
+void displaySetPclkMhz(int mhz) {   // used from the next start
+  Preferences p;
+  p.begin("panel", false);
+  p.putUChar("pclk", (uint8_t)mhz);
+  p.end();
+}
 int displayError() { return gDisplayError; }
 
 // No picture: tell what failed with the backlight. N short flashes, pause, repeat (N = displayError()).
@@ -203,6 +208,23 @@ bool displayTouchBegin() {
     gDisplayError = 1;
     return false;
   }
+  {
+    Preferences p;
+    p.begin("panel", true);
+    pclkMhz = p.getUChar("pclk", 0);
+    p.end();
+    if (pclkMhz < 8 || pclkMhz > 20) pclkMhz = kDefaultPclkMhz;
+  }
+  Serial.printf("[display] pixel clock %d MHz\n", pclkMhz);
+  rgbpanel = new Arduino_ESP32RGBPanel(
+      PIN_DE, PIN_VSYNC, PIN_HSYNC, PIN_PCLK,
+      PIN_R0, PIN_R1, PIN_R2, PIN_R3, PIN_R4,
+      PIN_G0, PIN_G1, PIN_G2, PIN_G3, PIN_G4, PIN_G5,
+      PIN_B0, PIN_B1, PIN_B2, PIN_B3, PIN_B4,
+      0 /* hsync_polarity */, HSYNC_FRONT, HSYNC_PULSE, HSYNC_BACK,
+      0 /* vsync_polarity */, VSYNC_FRONT, VSYNC_PULSE, VSYNC_BACK,
+      1 /* pclk_active_neg */, pclkMhz * 1000000);
+  gfx = new Arduino_RGB_Display(SCREEN_W, SCREEN_H, rgbpanel, 0, true);
   if (!gfx->begin()) {
     Serial.println("[display] RGB panel init failed");
     gDisplayError = 2;
@@ -229,21 +251,28 @@ bool displayTouchBegin() {
   lv_tick_set_cb(tickCb);
 
   lv_display_t* disp = lv_display_create(SCREEN_W, SCREEN_H);
-  // 60-line double buffer in PSRAM; fall back to smaller ones if memory is short
-  const int lineSteps[] = {60, 30, 10};
+  // Draw buffers in fast INTERNAL RAM: LVGL renders there and only the finished pixels are copied to the
+  // PSRAM frame buffer. Rendering straight into PSRAM doubles PSRAM traffic, and the LCD - which reads the
+  // frame buffer from PSRAM non-stop - then misses data and the picture shakes / shifts sideways.
+  // 2 x 20 lines = 64 KB. PSRAM only if internal RAM is short.
+  const int lineSteps[] = {20, 12};
   void *buf1 = nullptr, *buf2 = nullptr;
   size_t bufBytes = 0;
-  for (int lines : lineSteps) {
-    bufBytes = (size_t)SCREEN_W * lines * sizeof(uint16_t);
-    buf1 = heap_caps_malloc(bufBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    buf2 = buf1 ? heap_caps_malloc(bufBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : nullptr;
-    if (buf1 && buf2) break;
-    if (buf1) heap_caps_free(buf1);
-    buf1 = buf2 = nullptr;
-  }
-  if (!buf1) {   // last resort: one small buffer in internal RAM
-    bufBytes = (size_t)SCREEN_W * 10 * sizeof(uint16_t);
-    buf1 = heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  const uint32_t caps[] = {MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT};
+  for (uint32_t cap : caps) {
+    for (int lines : lineSteps) {
+      bufBytes = (size_t)SCREEN_W * lines * sizeof(uint16_t);
+      buf1 = heap_caps_malloc(bufBytes, cap);
+      buf2 = buf1 ? heap_caps_malloc(bufBytes, cap) : nullptr;
+      if (buf1 && buf2) break;
+      if (buf1) heap_caps_free(buf1);
+      buf1 = buf2 = nullptr;
+    }
+    if (buf1) {
+      Serial.printf("[display] draw buffers 2 x %u bytes in %s\n", (unsigned)bufBytes,
+                    cap & MALLOC_CAP_INTERNAL ? "internal RAM" : "PSRAM");
+      break;
+    }
   }
   if (!buf1) {
     Serial.println("[display] LVGL draw buffer allocation failed");
