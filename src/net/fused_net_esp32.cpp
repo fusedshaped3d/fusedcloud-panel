@@ -89,7 +89,11 @@ std::vector<Found> browse(uint32_t timeoutMs) {
   int n = MDNS.queryService("fused", "tcp");
   for (int i = 0; i < n; i++) {
     Found f;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    f.host = MDNS.address(i).toString().c_str();
+#else
     f.host = MDNS.IP(i).toString().c_str();
+#endif
     f.id = MDNS.txt(i, "id").c_str();
     f.name = MDNS.txt(i, "n").c_str();
     f.dport = MDNS.txt(i, "d").toInt();
