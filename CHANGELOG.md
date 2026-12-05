@@ -2,6 +2,11 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.17
+- Speed: firmware built with -O2 (LVGL draws ~20-40% faster).
+- All drop shadows removed (the most expensive thing to draw).
+- 0.15 beta: screen redraws every 20 ms (50 fps) for smoother scrolling.
+
 ## 0.14.16
 - Fix slow / shaking screen while a printer can't connect: the scrolling "why offline" text redrew the screen non-stop (now still, 2 lines).
 - Printer cards and pictures repaint only when something changes (before: every card twice a second).

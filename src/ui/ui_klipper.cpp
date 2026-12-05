@@ -364,7 +364,7 @@ void calStart(const std::string& gcode) {
   lv_obj_set_style_border_color(C.card, lv_color_hex(0xFF7A18), 0);
   lv_obj_set_style_border_width(C.card, 2, 0);
   lv_obj_set_style_radius(C.card, 16, 0);
-  lv_obj_set_style_shadow_width(C.card, 30, 0);
+  lv_obj_set_style_shadow_width(C.card, 0 /* no shadows: costly to draw */, 0);
   lv_obj_set_style_shadow_opa(C.card, LV_OPA_50, 0);
   lv_obj_set_style_pad_all(C.card, 8, 0);
   lv_obj_remove_flag(C.card, LV_OBJ_FLAG_SCROLLABLE);

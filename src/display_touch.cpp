@@ -296,6 +296,10 @@ bool displayTouchBegin() {
   }
   lv_display_set_buffers(disp, buf1, buf2, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(disp, flushCb);
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  // bounce buffers keep the LCD fed, so redraw at 50 fps for smoother scrolling and animation
+  if (lv_timer_t* rt = lv_display_get_refr_timer(disp)) lv_timer_set_period(rt, 20);
+#endif
 
   lv_indev_t* indev = lv_indev_create();
   lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);

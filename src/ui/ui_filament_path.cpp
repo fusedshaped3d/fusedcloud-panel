@@ -147,7 +147,7 @@ void layout(lv_obj_t* view, PathData* d, const PrinterState& s, int nozzles) {
   d->glow = rectObj(view, nx - nw, d->exTop + hh - 2, nw * 2, nw * 2, cAmber(), nw);
   lv_obj_set_style_bg_opa(d->glow, LV_OPA_0, 0);
   lv_obj_set_style_shadow_color(d->glow, cAmber(), 0);
-  lv_obj_set_style_shadow_width(d->glow, d->compact ? 12 : 24, 0);
+  lv_obj_set_style_shadow_width(d->glow, 0 /* no shadows: costly to draw */, 0);
   lv_obj_set_style_shadow_opa(d->glow, LV_OPA_0, 0);
   d->nozzle = rectObj(view, nx - nw / 2, d->exTop + hh, nw, nh, lv_color_hex(0xd4a24a), 3);
   d->nozzle2 = nullptr;

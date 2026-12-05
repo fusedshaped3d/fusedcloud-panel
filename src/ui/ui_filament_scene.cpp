@@ -140,7 +140,7 @@ lv_obj_t* filamentScene(lv_obj_t* parent, int w, int h, const std::string& hubNa
     lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
   }
   d->tip = blk(v, 0, 0, 11, 11, 0xffffff, LV_RADIUS_CIRCLE);
-  lv_obj_set_style_shadow_width(d->tip, 12, 0);
+  lv_obj_set_style_shadow_width(d->tip, 0 /* no shadows: costly to draw */, 0);
   lv_obj_set_style_shadow_opa(d->tip, LV_OPA_60, 0);
   return v;
 }
@@ -248,7 +248,7 @@ void filamentSceneSet(lv_obj_t* v, const PrinterState& s, int route, FilStep ste
   float noz = std::isnan(s.nozzle) ? 25 : s.nozzle;
   lv_obj_set_style_bg_color(d->nozzle, noz > 60 ? tempColor(noz) : lv_color_hex(0xd4a24a), 0);
   lv_obj_set_style_shadow_color(d->nozzle, tempColor(noz), 0);
-  lv_obj_set_style_shadow_width(d->nozzle, noz > 150 ? 16 : 0, 0);
+  lv_obj_set_style_shadow_width(d->nozzle, 0 /* no shadows: costly to draw */, 0);
 
   // cutter snaps in at the start of retracting
   bool cut = step == FilStep::Retracting && k < 0.25f;

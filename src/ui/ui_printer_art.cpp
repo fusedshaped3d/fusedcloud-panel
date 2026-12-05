@@ -121,7 +121,7 @@ void build(lv_obj_t* v, ArtData* d) {
   int W = d->w, H = d->h;
   // floor shadow
   lv_obj_t* sh = part(v, W / 10, H - 12, W * 8 / 10, 10, 0x000000, LV_RADIUS_CIRCLE, LV_OPA_40);
-  lv_obj_set_style_shadow_width(sh, 18, 0);
+  lv_obj_set_style_shadow_width(sh, 0 /* no shadows: costly to draw */, 0);
   lv_obj_set_style_shadow_opa(sh, LV_OPA_50, 0);
   switch (d->fam) {
     case Family::Enclosed:
@@ -321,7 +321,7 @@ void printerArtSet(lv_obj_t* v, const PrinterState& s) {
   if (d->glow) lv_obj_set_style_bg_opa(d->glow, light ? LV_OPA_40 : LV_OPA_0, 0);
   if (d->glass) {
     lv_obj_set_style_shadow_color(d->glass, lv_color_hex(0xffd28a), 0);
-    lv_obj_set_style_shadow_width(d->glass, light ? 26 : 0, 0);
+    lv_obj_set_style_shadow_width(d->glass, 0 /* no shadows: costly to draw */, 0);
     lv_obj_set_style_shadow_opa(d->glass, light ? LV_OPA_30 : LV_OPA_0, 0);
   }
   float bed = std::isnan(s.bed) ? 25 : s.bed, noz = std::isnan(s.nozzle) ? 25 : s.nozzle;
@@ -329,7 +329,7 @@ void printerArtSet(lv_obj_t* v, const PrinterState& s) {
   if (d->nozzle) {
     lv_obj_set_style_bg_color(d->nozzle, noz > 60 ? tempColor(noz) : lv_color_hex(0xd4a24a), 0);
     lv_obj_set_style_shadow_color(d->nozzle, tempColor(noz), 0);
-    lv_obj_set_style_shadow_width(d->nozzle, noz > 120 ? 14 : 0, 0);
+    lv_obj_set_style_shadow_width(d->nozzle, 0 /* no shadows: costly to draw */, 0);
   }
   if (d->nozzle2) {
     lv_obj_set_style_bg_color(d->nozzle2, lv_color_hex(0xd4a24a), 0);   // the parked (lifted) nozzle

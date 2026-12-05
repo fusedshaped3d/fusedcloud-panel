@@ -313,7 +313,7 @@ struct BulbData {
 };
 void bulbGlowExec(void* var, int32_t v) {
   lv_obj_t* lamp = (lv_obj_t*)var;
-  lv_obj_set_style_shadow_width(lamp, v, 0);
+  lv_obj_set_style_shadow_width(lamp, 0 /* no shadows: costly to draw */, 0);
   lv_obj_set_style_shadow_opa(lamp, (lv_opa_t)(v * 6 > 255 ? 255 : v * 6), 0);
 }
 void bulbRayExec(void* var, int32_t v) {
