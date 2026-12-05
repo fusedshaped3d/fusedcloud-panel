@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.9
+- Fix touch: the GT911 point was read one byte late (0x8150 instead of 0x814F), so X/Y were garbage and taps landed at the edge.
+- Warning on screen if the touch controller does not answer.
+
 ## 0.14.8
 - Fix shaking / sideways-jumping picture on the Waveshare 7": LVGL now draws in internal RAM (only finished pixels go to the PSRAM frame buffer), pixel clock 14 MHz by default, refresh every 30 ms.
 - Sleep & screen > Screen clock: 12 / 14 / 16 MHz (restart). Pick 12 if the picture still moves.

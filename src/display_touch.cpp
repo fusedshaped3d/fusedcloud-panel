@@ -56,8 +56,9 @@ int gtPoll(int& x, int& y) {
   uint8_t n = st & 0x0F;
   int res = 0;
   if (n > 0 && n <= 5) {
-    uint8_t p[8];
-    if (gtRead(0x8150, p, 8)) {
+    // point 1: 0x814F track id, 0x8150/51 X (low, high), 0x8152/53 Y (low, high), 0x8154/55 size
+    uint8_t p[7];
+    if (gtRead(0x814F, p, 7)) {
       x = p[1] | (p[2] << 8);
       y = p[3] | (p[4] << 8);
 #if TOUCH_ROTATION == ROTATION_INVERTED
@@ -171,6 +172,7 @@ void diagLine(int line, const char* text, uint16_t c, uint8_t size) {
   gfx->print(text);
 }
 bool touchPoint(int& x, int& y) { return gtPoll(x, y) == 1; }
+bool touchFound() { return touchOk; }
 
 uint32_t msSinceLastTouch() { return millis() - lastTouchMs; }
 

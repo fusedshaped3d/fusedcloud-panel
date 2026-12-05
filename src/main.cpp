@@ -10,6 +10,7 @@
 #include "printers.h"
 #include "settings.h"
 #include "ui.h"
+namespace ui { void toast(const char* text, lv_color_t color); }
 
 #include <esp_system.h>
 #include <esp_heap_caps.h>
@@ -222,6 +223,7 @@ void setup() {
   stage(7);
   lv_obj_clean(lv_screen_active());
   uiBegin();
+  if (!touchFound()) ui::toast(LV_SYMBOL_WARNING "  Touch controller (GT911) not found - check the touch ribbon cable", lv_color_hex(0xE5484D));
   stage(8);
 }
 

@@ -17,3 +17,4 @@ int displayError();        // 0 ok, 1 no PSRAM, 2 RGB panel failed, 3 draw buffe
 void blinkError(int n);   // flash the backlight n times (no picture available)
 int displayPclkMhz();             // LCD pixel clock in use
 void displaySetPclkMhz(int mhz);  // saved; used from the next start
+bool touchFound();                // GT911 answered on I2C at start-up
