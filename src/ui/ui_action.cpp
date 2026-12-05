@@ -111,7 +111,7 @@ void animate() {
       int o = n < 50 ? 0 : (int)(60 + 60 * (sinf(t) + 1) / 2);
       lv_obj_set_style_bg_opa(M.artParts[0], (lv_opa_t)(o * (n > 200 ? 1.0f : n / 200)), 0);
       lv_obj_set_style_shadow_color(M.artParts[0], c, 0);
-      lv_obj_set_style_shadow_width(M.artParts[0], 40, 0);
+      lv_obj_set_style_shadow_width(M.artParts[0], 0 /* no shadows: costly to draw */, 0);
       lv_obj_set_style_shadow_opa(M.artParts[0], (lv_opa_t)(o / 2), 0);
       break;
     }

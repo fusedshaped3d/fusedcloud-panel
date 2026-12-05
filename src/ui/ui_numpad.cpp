@@ -251,7 +251,7 @@ void colorPickerDialog(const std::string& currentHex, std::function<void(const s
   lv_obj_set_style_radius(cs->preview, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_border_width(cs->preview, 3, 0);
   lv_obj_set_style_border_color(cs->preview, cMuted(), 0);
-  lv_obj_set_style_shadow_width(cs->preview, 30, 0);
+  lv_obj_set_style_shadow_width(cs->preview, 0 /* no shadows: costly to draw */, 0);
   lv_obj_set_style_shadow_opa(cs->preview, LV_OPA_40, 0);
   lv_obj_remove_flag(cs->preview, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t* hexBtn = lv_button_create(c);
