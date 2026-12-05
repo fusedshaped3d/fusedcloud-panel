@@ -12,6 +12,7 @@
 #include "ui.h"
 
 #include <esp_system.h>
+#include <esp_heap_caps.h>
 #include <string>
 #if __has_include(<esp_core_dump.h>)
 #include <esp_core_dump.h>
@@ -22,7 +23,8 @@ void discoveryLoop();
 
 // ---------------------------------------------------------------- boot report
 // Survives a crash / watchdog / brownout reset (not a power cut): which start-up step was running.
-RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcCrashes, rtcStage;
+RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcCrashes, rtcStage, rtcMinInternal;
+static uint32_t prevMinInternal = 0;
 static uint32_t prevStage = 0;
 static esp_reset_reason_t bootReason;
 static const char* kStages[] = {"-", "settings", "display", "splash", "wifi", "time / ota", "printers", "ui", "running",
@@ -81,8 +83,10 @@ static bool isCrash(esp_reset_reason_t r) {
 static void stage(uint32_t n) {
   if (n >= kStageCount) n = 0;
   rtcStage = n;
-  Serial.printf("[boot] step %u: %s  (heap %u, PSRAM %u)\n", (unsigned)n, kStages[n], (unsigned)ESP.getFreeHeap(),
-                (unsigned)ESP.getFreePsram());
+  rtcMinInternal = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+  Serial.printf("[boot] step %u: %s  (internal free %u, low %u, largest %u; PSRAM %u)\n", (unsigned)n, kStages[n],
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)rtcMinInternal,
+                (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)ESP.getFreePsram());
 }
 static void bootReport(int firstLine, bool full) {
   char b[120];
@@ -99,8 +103,8 @@ static void bootReport(int firstLine, bool full) {
   snprintf(b, sizeof b, "Flash %u MB   PSRAM %u MB (%s)   chip rev %d", (unsigned)(ESP.getFlashChipSize() >> 20),
            (unsigned)(ESP.getPsramSize() >> 20), psramFound() ? "ok" : "MISSING", (int)ESP.getChipRevision());
   diagLine(firstLine + 2, b);
-  snprintf(b, sizeof b, "Free RAM %u KB   free PSRAM %u KB", (unsigned)(ESP.getFreeHeap() >> 10),
-           (unsigned)(ESP.getFreePsram() >> 10));
+  snprintf(b, sizeof b, "Free RAM %u KB   free PSRAM %u KB   lowest %u KB",
+           (unsigned)(ESP.getFreeHeap() >> 10), (unsigned)(ESP.getFreePsram() >> 10), (unsigned)(prevMinInternal >> 10));
   diagLine(firstLine + 3, b);
 }
 
@@ -157,6 +161,12 @@ void setup() {
   bootReason = esp_reset_reason();
   if (rtcMagic != 0xF05EDC10) { rtcMagic = 0xF05EDC10; rtcCrashes = 0; rtcStage = 0; }
   prevStage = rtcStage;
+  prevMinInternal = rtcMinInternal;
+  // Internal RAM (~300 KB) is what Wi-Fi, timers and task stacks need. ESP32 Arduino puts every allocation
+  // up to 4 KB there - so thousands of small LVGL objects filled it and Wi-Fi crashed (esp_timer_create /
+  // os_timer_setfn: ESP_ERR_NO_MEM). Send everything bigger than 32 bytes to the 8 MB PSRAM first instead;
+  // drivers that need internal RAM ask for it explicitly and still get it.
+  if (psramFound()) heap_caps_malloc_extmem_enable(32);
   rtcCrashes = isCrash(bootReason) ? rtcCrashes + 1 : 0;
   Serial.printf("\n[boot] FusedCloud panel %s, reset: %s, previous step: %s, crashes in a row: %u\n",
                 kPanelFirmwareVersion, reasonText(bootReason), kStages[prevStage < kStageCount ? prevStage : 0], (unsigned)rtcCrashes);

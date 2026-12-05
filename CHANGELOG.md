@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.7
+- Fix: Wi-Fi crash after the UI was built (os_timer_setfn -> esp_timer_create: ESP_ERR_NO_MEM). Allocations over 32 bytes now go to PSRAM first, so LVGL objects no longer fill the ~300 KB internal RAM that Wi-Fi and timers need. Same root cause as the original ESP_ERR_NO_MEM / esp_timer_create reports.
+- Boot log and safe mode show internal RAM free / lowest point.
+
 ## 0.14.6
 - Fix: panic while building the main screen on the Waveshare 7" (loop task stack 8 KB -> 32 KB).
 - Safe mode / crash report also shows the crashing task, PC and backtrace (core dump), and finer start-up steps inside the UI. Each release now includes the .elf files to decode them.
