@@ -4,6 +4,8 @@
 #pragma once
 
 #define SCREEN_W 800
+#define ROTATION_NORMAL 0
+#define ROTATION_INVERTED 2
 #define SCREEN_H 480
 
 #if defined(BOARD_WAVESHARE_7)

@@ -15,7 +15,7 @@ bool shouldSave = false;
 PanelSettings& settings() { return gSettings; }
 
 void settingsLoad() {
-  prefs.begin("panel", true);
+  prefs.begin("panel", false);
   gSettings.printerName = prefs.getString("name", "Printer");
   gSettings.host = prefs.getString("host", "");
   gSettings.serial = prefs.getString("serial", "");

@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <Arduino_GFX_Library.h>
-#include <TAMC_GT911.h>
+#include <esp_heap_caps.h>
 #include <Wire.h>
 #include <lvgl.h>
 
@@ -20,7 +20,35 @@ Arduino_ESP32RGBPanel* rgbpanel = new Arduino_ESP32RGBPanel(
     1 /* pclk_active_neg */, PCLK_HZ);
 
 Arduino_RGB_Display* gfx = new Arduino_RGB_Display(SCREEN_W, SCREEN_H, rgbpanel, 0, true);
-TAMC_GT911 touch(PIN_TOUCH_SDA, PIN_TOUCH_SCL, PIN_TOUCH_INT, PIN_TOUCH_RST, SCREEN_W, SCREEN_H);
+
+// --- minimal GT911 driver (the library called pinMode/digitalWrite on the "-1" reset pin of the
+// Waveshare board -> gpio_set_level(227) errors and a crash). Reset is done by the caller.
+uint8_t gtAddr = 0;
+bool gtRead(uint16_t reg, uint8_t* buf, size_t n) {
+  Wire.beginTransmission(gtAddr);
+  Wire.write(reg >> 8);
+  Wire.write(reg & 0xFF);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom((int)gtAddr, (int)n) != (int)n) return false;
+  for (size_t i = 0; i < n; i++) buf[i] = Wire.read();
+  return true;
+}
+void gtClear() {
+  Wire.beginTransmission(gtAddr);
+  Wire.write(0x81);
+  Wire.write(0x4E);
+  Wire.write(0);
+  Wire.endTransmission();
+}
+bool gtProbe() {
+  const uint8_t addrs[2] = {0x5D, 0x14};
+  for (uint8_t a : addrs) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) { gtAddr = a; return true; }
+  }
+  return false;
+}
+bool touchOk = false;
 
 uint32_t lastTouchMs = 0;
 
@@ -28,13 +56,20 @@ uint32_t lastTouchMs = 0;
 // CH422G I/O expander (Waveshare 7"): write 0x01 to 0x24 = outputs enabled,
 // then the output byte to 0x38. Bit n = EXIO n.
 uint8_t exio = 0;
+bool exioOk = false;
 void ch422gWrite() {
-  Wire.beginTransmission(0x24);
-  Wire.write(0x01);
-  Wire.endTransmission();
-  Wire.beginTransmission(0x38);
-  Wire.write(exio);
-  Wire.endTransmission();
+  for (int tries = 0; tries < 3; tries++) {   // I2C can NACK right after power-up
+    Wire.beginTransmission(0x24);
+    Wire.write(0x01);
+    uint8_t a = Wire.endTransmission();
+    Wire.beginTransmission(0x38);
+    Wire.write(exio);
+    uint8_t b = Wire.endTransmission();
+    exioOk = (a == 0 && b == 0);
+    if (exioOk) return;
+    delay(5);
+  }
+  Serial.println("[display] CH422G expander not answering (check I2C pins 8/9)");
 }
 void exioSet(int bit, bool on) {
   if (on) exio |= (1 << bit);
@@ -50,15 +85,32 @@ void flushCb(lv_display_t* disp, const lv_area_t* area, uint8_t* px) {
 }
 
 void touchCb(lv_indev_t*, lv_indev_data_t* data) {
-  touch.read();
-  if (touch.isTouched && touch.touches > 0) {
-    data->point.x = touch.points[0].x;
-    data->point.y = touch.points[0].y;
-    data->state = LV_INDEV_STATE_PRESSED;
-    lastTouchMs = millis();
-  } else {
-    data->state = LV_INDEV_STATE_RELEASED;
+  static int16_t lx = 0, ly = 0;
+  data->point.x = lx;
+  data->point.y = ly;
+  data->state = LV_INDEV_STATE_RELEASED;
+  if (!touchOk) return;
+  uint8_t st = 0;
+  if (!gtRead(0x814E, &st, 1)) return;
+  if (!(st & 0x80)) return;                 // no new data: keep the previous (released) state
+  uint8_t n = st & 0x0F;
+  if (n > 0 && n <= 5) {
+    uint8_t p[8];
+    if (gtRead(0x8150, p, 8)) {
+      int x = p[1] | (p[2] << 8), y = p[3] | (p[4] << 8);
+#if TOUCH_ROTATION == ROTATION_INVERTED
+      x = SCREEN_W - 1 - x;
+      y = SCREEN_H - 1 - y;
+#endif
+      if (x < 0) x = 0; if (x >= SCREEN_W) x = SCREEN_W - 1;
+      if (y < 0) y = 0; if (y >= SCREEN_H) y = SCREEN_H - 1;
+      lx = x; ly = y;
+      data->point.x = lx; data->point.y = ly;
+      data->state = LV_INDEV_STATE_PRESSED;
+      lastTouchMs = millis();
+    }
   }
+  gtClear();
 }
 
 uint32_t tickCb() { return millis(); }
@@ -80,10 +132,17 @@ void setBacklight(uint8_t percent) {
 uint32_t msSinceLastTouch() { return millis() - lastTouchMs; }
 
 bool displayTouchBegin() {
-#if HAS_CH422G
-  // reset the LCD and the touch controller through the expander; INT low during
-  // the touch reset selects GT911 address 0x5D
+  Serial.printf("[boot] free heap %u, PSRAM %u (found: %s)\n", (unsigned)ESP.getFreeHeap(),
+                (unsigned)ESP.getFreePsram(), psramFound() ? "yes" : "NO");
+  if (!psramFound()) {   // the RGB frame buffer lives in PSRAM; without it init would crash with ESP_ERR_NO_MEM
+    Serial.println("[boot] PSRAM not available: use an ESP32-S3 N16R8 and keep memory_type = qio_opi");
+    return false;
+  }
   Wire.begin(PIN_TOUCH_SDA, PIN_TOUCH_SCL);
+  Wire.setClock(400000);
+#if HAS_CH422G
+  // reset the LCD and the touch controller through the expander; INT low while the touch
+  // controller leaves reset selects the GT911 address 0x5D
   pinMode(PIN_TOUCH_INT, OUTPUT);
   digitalWrite(PIN_TOUCH_INT, LOW);
   exio = 0;
@@ -94,30 +153,61 @@ bool displayTouchBegin() {
   delay(60);
   pinMode(PIN_TOUCH_INT, INPUT);
   exioSet(CH422G_EXIO_SD_CS, true);   // SD card not selected
+#else
+  if (PIN_TOUCH_RST >= 0) {           // GT911 reset with INT low -> address 0x5D
+    if (PIN_TOUCH_INT >= 0) { pinMode(PIN_TOUCH_INT, OUTPUT); digitalWrite(PIN_TOUCH_INT, LOW); }
+    pinMode(PIN_TOUCH_RST, OUTPUT);
+    digitalWrite(PIN_TOUCH_RST, LOW);
+    delay(10);
+    digitalWrite(PIN_TOUCH_RST, HIGH);
+    delay(60);
+    if (PIN_TOUCH_INT >= 0) pinMode(PIN_TOUCH_INT, INPUT);
+  }
 #endif
-  if (!gfx->begin()) return false;
+  if (!gfx->begin()) {
+    Serial.println("[display] RGB panel init failed");
+    return false;
+  }
   gfx->fillScreen(0x0000);
 
 #if !HAS_CH422G
   ledcSetup(0, 5000, 8);
   ledcAttachPin(PIN_BACKLIGHT, 0);
-  Wire.begin(PIN_TOUCH_SDA, PIN_TOUCH_SCL);
 #endif
   setBacklight(80);
 
-  touch.begin(GT911_ADDR1);
-  // Some batches report touch mirrored; change if taps land in the wrong place.
-  touch.setRotation(TOUCH_ROTATION);
+  touchOk = gtProbe();
+  if (touchOk) {
+    gtClear();
+    Serial.printf("[touch] GT911 at 0x%02X\n", gtAddr);
+  } else {
+    Serial.println("[touch] GT911 not found on I2C: the screen works, touch is off");
+  }
 
   lv_init();
   lv_tick_set_cb(tickCb);
 
   lv_display_t* disp = lv_display_create(SCREEN_W, SCREEN_H);
-  const size_t bufPixels = SCREEN_W * 60;  // 60-line partial buffers
-  const size_t bufBytes = bufPixels * sizeof(uint16_t);
-  void* buf1 = heap_caps_malloc(bufBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  void* buf2 = heap_caps_malloc(bufBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (!buf1 || !buf2) return false;
+  // 60-line double buffer in PSRAM; fall back to smaller ones if memory is short
+  const int lineSteps[] = {60, 30, 10};
+  void *buf1 = nullptr, *buf2 = nullptr;
+  size_t bufBytes = 0;
+  for (int lines : lineSteps) {
+    bufBytes = (size_t)SCREEN_W * lines * sizeof(uint16_t);
+    buf1 = heap_caps_malloc(bufBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    buf2 = buf1 ? heap_caps_malloc(bufBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : nullptr;
+    if (buf1 && buf2) break;
+    if (buf1) heap_caps_free(buf1);
+    buf1 = buf2 = nullptr;
+  }
+  if (!buf1) {   // last resort: one small buffer in internal RAM
+    bufBytes = (size_t)SCREEN_W * 10 * sizeof(uint16_t);
+    buf1 = heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  }
+  if (!buf1) {
+    Serial.println("[display] LVGL draw buffer allocation failed");
+    return false;
+  }
   lv_display_set_buffers(disp, buf1, buf2, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(disp, flushCb);
 
@@ -126,5 +216,7 @@ bool displayTouchBegin() {
   lv_indev_set_read_cb(indev, touchCb);
 
   lastTouchMs = millis();
+  Serial.printf("[boot] display ready, free heap %u, PSRAM %u\n", (unsigned)ESP.getFreeHeap(),
+                (unsigned)ESP.getFreePsram());
   return true;
 }

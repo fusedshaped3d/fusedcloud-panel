@@ -50,7 +50,7 @@ std::string fmtEpoch(uint32_t epoch) {
 
 std::string storeLoad(const char* key) {
   Preferences p;
-  p.begin("store", true);
+  p.begin("store", false);
   String v = p.getString(key, "");
   p.end();
   return v.c_str();
@@ -202,9 +202,12 @@ bool wifiBootConnect(uint32_t timeoutMs, void (*pump)()) {
         if (saved[k].ssid == WiFi.SSID(i).c_str() && WiFi.RSSI(i) > bestRssi) { best = (int)k; bestRssi = WiFi.RSSI(i); }
     WiFi.scanDelete();
     if (best >= 0) WiFi.begin(saved[best].ssid.c_str(), saved[best].pass.empty() ? nullptr : saved[best].pass.c_str());
-    else WiFi.begin();
-  } else {
+    else if (WiFi.SSID().length()) WiFi.begin();
+    else return false;   // no saved network in range: the first screen is the Wi-Fi setup
+  } else if (WiFi.SSID().length()) {
     WiFi.begin();   // whatever the phone portal / core stored last
+  } else {
+    return false;   // first start: nothing stored, nothing to connect to (no 0x300a error)
   }
   uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) {

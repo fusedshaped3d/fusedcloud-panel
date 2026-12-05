@@ -30,7 +30,12 @@ void setup() {
   settingsLoad();
 
   if (!displayTouchBegin()) {
-    Serial.println("Display init failed - check board_pins.h and PSRAM setting");
+    // Never carry on without a display: LVGL would crash and the board would reboot-loop.
+    // Stay alive with the serial message so the cause can be read and OTA/USB re-flash still works.
+    for (;;) {
+      Serial.println("Display init failed - check board_pins.h and the PSRAM setting (qio_opi, 8 MB OPI)");
+      delay(3000);
+    }
   }
   setBacklight(settings().brightness);
 
