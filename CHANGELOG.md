@@ -2,6 +2,9 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.18
+- Bambu Lab only: the home screen is the Bambu printer list; Klipper / Fused OS screens, adding and pairing are off (build flag BAMBU_ONLY, code kept). Klipper / Fused OS entries saved by older versions are dropped.
+
 ## 0.14.17
 - Speed: firmware built with -O2 (LVGL draws ~20-40% faster).
 - All drop shadows removed (the most expensive thing to draw).

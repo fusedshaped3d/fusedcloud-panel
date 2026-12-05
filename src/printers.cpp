@@ -20,6 +20,12 @@ void Printers::begin() {
   std::vector<PrinterEntry> list;
   int act = 0;
   printersFromJson(storeLoad("printers"), list, act);
+#if defined(BAMBU_ONLY) && BAMBU_ONLY
+  // Bambu-only panel: Klipper / Fused OS entries from older versions are dropped
+  for (size_t i = list.size(); i-- > 0;)
+    if (list[i].isKlipper()) list.erase(list.begin() + i);
+  if (act >= (int)list.size()) act = 0;
+#endif
   // first boot after the setup portal: take the printer entered there
   if (list.empty() && settings().complete()) {
     list.push_back({settings().printerName.c_str(), settings().host.c_str(), settings().serial.c_str(),
