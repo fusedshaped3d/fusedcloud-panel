@@ -16,6 +16,8 @@ void setBacklightPct(uint8_t pct);
 bool localTimeHM(int minutesFromNow, char* out, size_t outLen);
 void timeSyncBegin(int tzOffsetMin);
 extern const char* const kPanelFirmwareVersion;
+// Start-up step for the crash report (main.cpp); survives a crash reset. 9.. = steps inside uiBegin().
+void bootStep(int n);
 
 // Wall clock seconds since 1970 (0 if not synced yet).
 uint32_t epochNow();

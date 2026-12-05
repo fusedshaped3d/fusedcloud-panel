@@ -260,18 +260,24 @@ void rebuildIfNeeded() {
 
 void uiBegin() {
   using namespace ui;
+  bootStep(9);
   activityBegin();
+  bootStep(10);
   buildAll(Page::Home);
+  bootStep(11);
   if (printers().hasAny()) {
     const PrinterEntry& e = printers().active().cfg;
     files().setMoonraker(e.isKlipper() ? (e.port ? e.port : 7125) : 0);
     files().setPrinter(e.host, e.code);
   }
+  bootStep(12);
   uiRefresh();
   if (!refreshTimer) refreshTimer = lv_timer_create([](lv_timer_t*) { uiRefresh(); }, 500, nullptr);
   // One home screen: Wi-Fi first on a new panel, then brands -> printers -> open.
+  bootStep(13);
   if (wifiState() != WifiState::Connected && wifiSavedList().empty()) launcherWifiFirst();
   else launcherShow(-1);
+  bootStep(14);
   uiSplashBegin();   // no-op if main already started it
   uiSplashReady();
 }

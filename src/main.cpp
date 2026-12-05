@@ -12,6 +12,10 @@
 #include "ui.h"
 
 #include <esp_system.h>
+#include <string>
+#if __has_include(<esp_core_dump.h>)
+#include <esp_core_dump.h>
+#endif
 #include <esp_chip_info.h>
 
 void discoveryLoop();
@@ -21,7 +25,16 @@ void discoveryLoop();
 RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcCrashes, rtcStage;
 static uint32_t prevStage = 0;
 static esp_reset_reason_t bootReason;
-static const char* kStages[] = {"-", "settings", "display", "splash", "wifi", "time / ota", "printers", "ui", "running"};
+static const char* kStages[] = {"-", "settings", "display", "splash", "wifi", "time / ota", "printers", "ui", "running",
+                                "ui: activity", "ui: build pages", "ui: printer files", "ui: refresh", "ui: launcher",
+                                "ui: splash"};
+static constexpr uint32_t kStageCount = sizeof(kStages) / sizeof(kStages[0]);
+// The UI builds deep object trees and std::function callbacks: Arduino's default 8 KB loop stack overflows
+// (panic while building the UI). 32 KB, in internal RAM.
+SET_LOOP_TASK_STACK_SIZE(32 * 1024);
+
+static void stage(uint32_t n);
+void bootStep(int n) { stage((uint32_t)n); }   // finer steps from the UI (platform.h)
 
 static const char* reasonText(esp_reset_reason_t r) {
   switch (r) {
@@ -37,10 +50,36 @@ static const char* reasonText(esp_reset_reason_t r) {
     default: return "other";
   }
 }
+// Where the last crash happened (core dump in flash, if the framework keeps one): task, PC and backtrace.
+// The addresses map to source lines with the release's firmware .elf (xtensa-esp32s3-elf-addr2line).
+static std::string crashSummary() {
+#if defined(CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH) && defined(CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF)
+  static std::string cached;
+  static bool done = false;
+  if (done) return cached;
+  done = true;
+  if (esp_core_dump_image_check() != ESP_OK) return cached;
+  esp_core_dump_summary_t* sm = (esp_core_dump_summary_t*)malloc(sizeof(esp_core_dump_summary_t));
+  if (!sm) return cached;
+  if (esp_core_dump_get_summary(sm) == ESP_OK) {
+    char b[160];
+    int n = snprintf(b, sizeof b, "%s PC %08lx BT", sm->exc_task, (unsigned long)sm->exc_pc);
+    for (uint32_t i = 0; i < sm->exc_bt_info.depth && i < 5 && n < (int)sizeof b - 10; i++)
+      n += snprintf(b + n, sizeof b - n, " %08lx", (unsigned long)sm->exc_bt_info.bt[i]);
+    cached = b;
+    Serial.printf("[boot] last crash: %s\n", b);
+  }
+  free(sm);
+  esp_core_dump_image_erase();   // shown once; the next crash writes a new one
+#endif
+  return cached;
+}
+
 static bool isCrash(esp_reset_reason_t r) {
   return r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT || r == ESP_RST_BROWNOUT;
 }
 static void stage(uint32_t n) {
+  if (n >= kStageCount) n = 0;
   rtcStage = n;
   Serial.printf("[boot] step %u: %s  (heap %u, PSRAM %u)\n", (unsigned)n, kStages[n], (unsigned)ESP.getFreeHeap(),
                 (unsigned)ESP.getFreePsram());
@@ -50,11 +89,13 @@ static void bootReport(int firstLine, bool full) {
   snprintf(b, sizeof b, "Last restart: %s", reasonText(bootReason));
   diagLine(firstLine, b, isCrash(bootReason) ? 0xF800 : 0xFFFF);
   if (isCrash(bootReason)) {
-    snprintf(b, sizeof b, "It stopped during: %s  (%u times in a row)", kStages[prevStage < 9 ? prevStage : 0],
+    snprintf(b, sizeof b, "It stopped during: %s  (%u times in a row)", kStages[prevStage < kStageCount ? prevStage : 0],
              (unsigned)rtcCrashes);
     diagLine(firstLine + 1, b, 0xFFE0);
   }
   if (!full) return;
+  std::string cd = crashSummary();
+  if (!cd.empty()) diagLine(firstLine + 4, cd.c_str(), 0xFD20);
   snprintf(b, sizeof b, "Flash %u MB   PSRAM %u MB (%s)   chip rev %d", (unsigned)(ESP.getFlashChipSize() >> 20),
            (unsigned)(ESP.getPsramSize() >> 20), psramFound() ? "ok" : "MISSING", (int)ESP.getChipRevision());
   diagLine(firstLine + 2, b);
@@ -118,7 +159,7 @@ void setup() {
   prevStage = rtcStage;
   rtcCrashes = isCrash(bootReason) ? rtcCrashes + 1 : 0;
   Serial.printf("\n[boot] FusedCloud panel %s, reset: %s, previous step: %s, crashes in a row: %u\n",
-                kPanelFirmwareVersion, reasonText(bootReason), kStages[prevStage < 9 ? prevStage : 0], (unsigned)rtcCrashes);
+                kPanelFirmwareVersion, reasonText(bootReason), kStages[prevStage < kStageCount ? prevStage : 0], (unsigned)rtcCrashes);
   stage(1);
   settingsLoad();
 

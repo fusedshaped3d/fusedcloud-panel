@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.6
+- Fix: panic while building the main screen on the Waveshare 7" (loop task stack 8 KB -> 32 KB).
+- Safe mode / crash report also shows the crashing task, PC and backtrace (core dump), and finer start-up steps inside the UI. Each release now includes the .elf files to decode them.
+
 ## 0.14.5
 - No picture? The backlight blinks the reason: 1 flash = no PSRAM, 2 = RGB panel did not start, 3 = out of memory. Also printed on the serial log every few seconds.
 - Expander (backlight, LCD / touch reset) is set up before the PSRAM check, so the blink code always works.

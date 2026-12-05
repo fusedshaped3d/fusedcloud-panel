@@ -47,6 +47,7 @@ void settingsLoad() {}
 void settingsSave() {}
 void settingsFactoryReset() {}
 bool wifiSetup(bool) { return true; }
+void bootStep(int) {}
 const char* const kPanelFirmwareVersion = "0.14.0-web";
 std::string panelIp() { return "192.168.1.77"; }
 int wifiRssi() { return -52; }
