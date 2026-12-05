@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.2
+- Remaining print time now follows speed changes at once (rescaled by the current speed factor).
+- Pop-ups: the same alert shows once, text is shortened, and an X closes it.
+
 ## 0.14.1
 - Fix boot loop on the Waveshare 7" (ESP_ERR_NO_MEM, esp_timer_create, gpio_set_level(227)): own GT911 driver that never touches the expander-controlled reset pin, PSRAM check, safe display init (stays alive and prints the cause instead of rebooting), smaller LVGL buffers as fallback.
 - No more `nvs_open NOT_FOUND` on first start and no `connect failed 0x300a` when no Wi-Fi is saved yet.

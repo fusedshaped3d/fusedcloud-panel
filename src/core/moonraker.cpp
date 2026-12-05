@@ -342,7 +342,18 @@ bool moonrakerApplyQuery(const char* json, size_t len, PrinterState& s) {
     bool active = s.gcodeState == "RUNNING" || s.gcodeState == "PAUSE";
     s.progress = active || s.gcodeState == "FINISH" ? pct(s.gcodeState == "FINISH" ? 1.f : prog) : -1;
     // remaining: from elapsed print time and progress (same estimate Mainsail uses for "file")
-    s.remainingMin = active && prog > 0.01f ? (int)lroundf(printDur / prog * (1 - prog) / 60) : -1;
+    // The elapsed/progress rate is the average speed so far; re-scale it by the current speed factor so the
+    // estimate follows speed changes immediately (50% speed doubles the time left, 200% halves it).
+    if (!active || printDur < k.lastPrintDur) { k.speedWeighted = 0; k.lastPrintDur = 0; }
+    if (active) {
+      float dt = printDur - k.lastPrintDur;
+      if (dt > 0 && dt < 120) k.speedWeighted += dt * k.speedFactor;
+      k.lastPrintDur = printDur;
+    }
+    float avgSpeed = printDur > 1 ? k.speedWeighted / printDur : 1.f;
+    if (avgSpeed < 0.1f) avgSpeed = 1.f;
+    float curSpeed = k.speedFactor < 0.1f ? 1.f : k.speedFactor;
+    s.remainingMin = active && prog > 0.01f ? (int)lroundf(printDur / prog * (1 - prog) * avgSpeed / curSpeed / 60) : -1;
     s.stage = active ? 0 : -1;
   }
   // temperatures + tools

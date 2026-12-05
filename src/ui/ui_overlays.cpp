@@ -51,6 +51,12 @@ std::vector<Event> deferred;   // pop-ups waiting until the user closes their di
 
 void popupNow(const Event& e);
 void popup(const Event& e) {
+  // the same alert is shown once: ignore repeats of the same text for 60 s
+  static std::string lastText;
+  static uint32_t lastMs = 0;
+  if (e.text == lastText && lv_tick_elaps(lastMs) < 60000) return;
+  lastText = e.text;
+  lastMs = lv_tick_get();
   if (userDialogOpen()) {   // don't cover what the user is doing: short notice now, pop-up later
     deferred.push_back(e);
     if (deferred.size() > 4) deferred.erase(deferred.begin());
@@ -77,7 +83,8 @@ void popupNow(const Event& e) {
   lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_gap(c, 14, 0);
   label(c, eventSymbol(e.kind), &lv_font_montserrat_40, severityColor(e.severity));
-  lv_obj_t* t = label(c, e.text.c_str(), &lv_font_montserrat_20, cText());
+  std::string shortText = e.text.size() > 110 ? e.text.substr(0, 107) + "..." : e.text;   // short description
+  lv_obj_t* t = label(c, shortText.c_str(), &lv_font_montserrat_20, cText());
   lv_obj_set_width(t, 410);
   lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
   lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
@@ -91,6 +98,11 @@ void popupNow(const Event& e) {
     closePopup();
     showNotifications();
   });
+  // X in the corner closes it too
+  lv_obj_t* x = button(c, LV_SYMBOL_CLOSE, cCard2(), 40, 40, &lv_font_montserrat_20);
+  lv_obj_add_flag(x, LV_OBJ_FLAG_FLOATING);
+  lv_obj_align(x, LV_ALIGN_TOP_RIGHT, 8, -8);
+  onClick(x, [] { closePopup(); });
 }
 
 bool popupWorthy(const Event& e) {

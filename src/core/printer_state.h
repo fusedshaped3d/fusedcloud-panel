@@ -127,6 +127,7 @@ struct KlipperInfo {
   float pos[4] = {NAN, NAN, NAN, NAN};       // toolhead.position X Y Z E
   float zOffset = 0;                         // gcode_move.homing_origin Z (babystep)
   float speedFactor = 1, flowFactor = 1;
+  float speedWeighted = 0, lastPrintDur = 0;   // time-weighted speed during this print (remaining-time estimate)
   // bed mesh
   std::vector<std::vector<float>> mesh;      // probed_matrix (rows = Y)
   float meshMin[2] = {0, 0}, meshMax[2] = {0, 0};
