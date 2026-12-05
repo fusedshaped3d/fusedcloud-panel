@@ -248,6 +248,6 @@ void loop() {
     wifiSetup(true);
     ESP.restart();
   }
-  delay(5);
+  delay(2);   // short: the touch is read from lv_timer_handler()
 }
 #endif  // DISPLAY_TEST

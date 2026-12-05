@@ -328,7 +328,9 @@ void refreshMachines() {
     lv_bar_set_value(c.bar, pct, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(c.bar, col, LV_PART_INDICATOR);
     std::string d;
-    if (s.isPrinting()) d = std::to_string(pct) + "%  •  " + fmtDuration(std::max(0, s.remainingMin)) + " left";
+    std::string why = printers().slot(c.printer).link.offlineReason();
+    if (!why.empty()) d = why;   // offline: say why (wrong IP, refused, wrong code ...)
+    else if (s.isPrinting()) d = std::to_string(pct) + "%  •  " + fmtDuration(std::max(0, s.remainingMin)) + " left";
     else d = "Nozzle " + fmtTemp(s.nozzle) + "   Bed " + fmtTemp(s.bed);
     lv_label_set_text(c.detail, d.c_str());
     printerArtSet(c.art, s);
@@ -380,6 +382,8 @@ void buildMachines() {
     lv_obj_align(k.bar, LV_ALIGN_BOTTOM_LEFT, 0, -44);
     noClick(k.bar);
     k.detail = label(c, "", &lv_font_montserrat_14, cMuted());
+    lv_obj_set_width(k.detail, 200);
+    lv_label_set_long_mode(k.detail, LV_LABEL_LONG_SCROLL_CIRCULAR);   // long "why offline" texts scroll
     lv_obj_align(k.detail, LV_ALIGN_BOTTOM_LEFT, 0, -8);
     lv_obj_t* edit = button(c, LV_SYMBOL_EDIT, cCard2(), 44, 36);
     lv_obj_align(edit, LV_ALIGN_BOTTOM_RIGHT, 6, 6);

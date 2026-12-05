@@ -2,6 +2,12 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.10
+- Touch: read every 10 ms instead of once per frame; main loop sleeps 2 ms instead of 5.
+- No more screen freezes while a Bambu printer is offline: the TLS / MQTT connect runs in the background.
+- Printer cards say why a printer is offline (wrong IP, Moonraker refused the panel, wrong access code, LAN mode off ...).
+- Pairing with Fused OS: clear messages for each failure (nothing at the IP, Fused OS too old, wrong code), faster search; steps on the serial log.
+
 ## 0.14.9
 - Fix touch: the GT911 point was read one byte late (0x8150 instead of 0x814F), so X/Y were garbage and taps landed at the edge.
 - Warning on screen if the touch controller does not answer.

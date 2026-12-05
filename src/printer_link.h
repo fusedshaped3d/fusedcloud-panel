@@ -12,7 +12,8 @@ enum class LinkStatus { Off, NoWifi, Connecting, Online, AuthFailed };
 
 class PrinterLink {
  public:
-  struct Klipper;   // Moonraker polling state (printer_link.cpp)
+  struct Klipper;
+  struct Impl;      // Bambu MQTT (public for the background connect task)
   PrinterLink() = default;
   PrinterLink(const PrinterLink&) = delete;
   PrinterLink& operator=(const PrinterLink&) = delete;
@@ -27,6 +28,8 @@ class PrinterLink {
   bool klipperGet(const std::string& path);
   bool klipperPost(const std::string& path, const std::string& body = "");
   std::string lastError() const { return lastError_; }
+  // Why the printer is offline, in plain words (empty when online / unknown)
+  std::string offlineReason() const { return status_ == LinkStatus::Online ? std::string() : offline_; }
   // Paired Fused OS printer found again at a new address ("host:port"); empty if not. Clears it.
   std::string takeMovedHost() { std::string h; h.swap(movedHost_); return h; }
   bool removedOnPrinter() const { return removed_; }   // e.g. why a Klipper command was refused
@@ -43,11 +46,10 @@ class PrinterLink {
   void connect();
   void onMessage(uint8_t* payload, unsigned int len);
 
-  struct Impl;
   Impl* impl_ = nullptr;
   Klipper* kl_ = nullptr;
   bool klipper_ = false;
-  std::string lastError_, movedHost_;
+  std::string lastError_, movedHost_, offline_;
   bool removed_ = false;
   void klipperLoop();
   String host_, serial_, code_, reportTopic_, requestTopic_;

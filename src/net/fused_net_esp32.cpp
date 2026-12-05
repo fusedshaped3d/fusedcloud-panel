@@ -179,13 +179,26 @@ void pairTask(void*) {
     int port = 7131;
     size_t c = host.find(':');
     if (c != std::string::npos) { port = atoi(host.c_str() + c + 1); host = host.substr(0, c); }
-    if (httpRaw("http://" + host + ":" + std::to_string(port) + "/display/info", "GET", "", out, 3000, {}) == 200) {
+    int hc = httpRaw("http://" + host + ":" + std::to_string(port) + "/display/info", "GET", "", out, 3000, {});
+    Serial.printf("[pair] %s:%d/display/info -> %d\n", host.c_str(), port, hc);
+    if (hc == 200) {
       JsonDocument d;
       if (!deserializeJson(d, out)) cands.push_back({d["id"] | "", d["name"] | "", host, port});
+    } else {
+      std::lock_guard<std::mutex> l(pmu);
+      prog.step = PairStep::Failed;
+      prog.err = "not_found";
+      prog.msg = hc < 0 ? "Nothing answers at " + host + ":" + std::to_string(port) +
+                              ". The printer needs Fused OS 0.18 or newer (Updates page) with the display service running."
+                        : "The printer answered " + std::to_string(hc) + " at " + host + ":" + std::to_string(port) +
+                              ". Update Fused OS (0.18.1 or newer) and restart fused-guard.";
+      pBusy = false;
+      vTaskDelete(nullptr);
     }
   }
-  for (int round = 0; round < 3 && cands.empty() && !pCancel; round++)
+  for (int round = 0; round < 2 && cands.empty() && !pCancel; round++)
     for (const Found& f : browse(2500)) cands.push_back(f);
+  Serial.printf("[pair] mDNS found %u Fused OS printer(s)\n", (unsigned)cands.size());
   {
     std::lock_guard<std::mutex> l(pmu);
     prog.found = cands.size();
@@ -195,7 +208,8 @@ void pairTask(void*) {
     std::lock_guard<std::mutex> l(pmu);
     prog.step = PairStep::Failed;
     prog.err = "not_found";
-    prog.msg = "No Fused OS printer found. Check the printer is on the same Wi-Fi, or type its IP address.";
+    prog.msg = "No Fused OS printer found on this Wi-Fi. Type the printer's IP address in the address box, or check: "
+               "Fused OS 0.18 or newer, same Wi-Fi, and the code is from Connect phone > Display (not the phone code).";
     pBusy = false;
     vTaskDelete(nullptr);
   }
@@ -220,6 +234,7 @@ void pairTask(void*) {
     if (pCancel) break;
     std::string out;
     int code = httpRaw("http://" + f.host + ":" + std::to_string(f.dport) + "/display/pair", "POST", body, out, 6000, {});
+    Serial.printf("[pair] %s:%d/display/pair -> %d %s\n", f.host.c_str(), f.dport, code, out.substr(0, 120).c_str());
     fpair::PairResult r = fpair::pairFinish(ps, did, code, out);
     if (r.ok) {
       std::string tok = fpair::b64e(r.token, 32);

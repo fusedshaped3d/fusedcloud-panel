@@ -287,6 +287,8 @@ bool displayTouchBegin() {
   lv_indev_t* indev = lv_indev_create();
   lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
   lv_indev_set_read_cb(indev, touchCb);
+  // read the touch chip every 10 ms (default: once per 30 ms refresh) so taps and fast typing register
+  if (lv_timer_t* rt = lv_indev_get_read_timer(indev)) lv_timer_set_period(rt, 10);
 
   lastTouchMs = millis();
   Serial.printf("[boot] display ready, free heap %u, PSRAM %u\n", (unsigned)ESP.getFreeHeap(),

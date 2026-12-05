@@ -27,7 +27,35 @@ constexpr uint32_t kPushAllEveryMs = 5UL * 60UL * 1000UL;
 struct PrinterLink::Impl {
   WiFiClientSecure tls;
   PubSubClient mqtt{tls};
+  // The TLS handshake + MQTT login take seconds (much longer when the printer is off). They run in a
+  // short-lived task so the touch screen never freezes; the main loop picks up the result.
+  volatile bool connecting = false, connectDone = false, connectOk = false;
+  volatile int connectRc = 0;
+  String clientId, user, pass;
 };
+
+namespace {
+void bambuConnectTask(void* arg) {
+  auto* im = (PrinterLink::Impl*)arg;
+  im->connectOk = im->mqtt.connect(im->clientId.c_str(), im->user.c_str(), im->pass.c_str());
+  im->connectRc = im->mqtt.state();
+  im->connectDone = true;
+  vTaskDelete(nullptr);
+}
+
+// HTTP result -> what the user should check
+std::string klipperFailText(int code, const std::string& where) {
+  if (code == 401 || code == 403)
+    return "Moonraker refused this panel (" + std::to_string(code) + "). Add an API key, or add the panel's network to "
+           "trusted_clients in moonraker.conf.";
+  if (code == 404) return "Something answers at " + where + " but it is not Moonraker. Check the port (usually 7125).";
+  if (code == 503) return "Moonraker is up but Klipper is not ready.";
+  if (code == -11 || code == -4) return "No reply in time from " + where + ". Printer busy or Wi-Fi weak.";
+  if (code < 0) return "Cannot reach " + where + ". Check the IP address and that the printer is on the same Wi-Fi.";
+  if (code > 0) return "Printer answered with error " + std::to_string(code) + ".";
+  return "Connecting to " + where + "...";
+}
+}  // namespace
 
 // ---------------------------------------------------------------- Klipper (Moonraker)
 // A background task polls Moonraker once a second and runs queued commands, so
@@ -37,6 +65,7 @@ struct PrinterLink::Klipper {
   FusedAuth auth;                 // paired by access code: signed requests through Fused OS
   std::string host, movedHost;    // movedHost: found again at a new IP (main loop saves it)
   int dport = 0, pport = 7125, fails = 0;
+  volatile int lastCode = 0;      // last HTTP result (for "why offline")
   std::string hostname;           // Klipper host name (from /printer/info): found again by mDNS if the IP changes
   uint32_t lastHello = 0, lastFind = 0, offlineSince = 0;
   std::mutex mu;
@@ -64,11 +93,13 @@ bool httpDo(PrinterLink::Klipper* k, const MrRequest& r, std::string& out, bool 
     }
     int code = 0;
     bool ok = httpPlain(base, k->apiKey, r, out, get, &code);
+    k->lastCode = code;
     if (code <= 0) k->fails++;
     else k->fails = 0;
     return ok;
   }
   int code = fusedHttp(k->auth, k->base, get ? "GET" : "POST", r.path, get ? std::string() : r.body, out);
+  k->lastCode = code;
   if (code <= 0) k->fails++;
   else k->fails = 0;
   return code >= 200 && code < 300;
@@ -313,6 +344,12 @@ void PrinterLink::klipperLoop() {
     if (logging_) terminal().info("Klipper: " + err, millis() / 1000);
   }
   status_ = removed_ ? LinkStatus::AuthFailed : online ? LinkStatus::Online : LinkStatus::Connecting;
+  if (!online) {
+    int lc = kl_->lastCode;
+    std::string where = std::string(host_.c_str()) + ":" + std::to_string(kl_->auth.on ? kl_->dport : kl_->pport);
+    if (kl_->auth.on && (lc == 401 || lc == 403)) offline_ = "The printer did not accept this panel. Pair it again with a new code.";
+    else offline_ = klipperFailText(lc, where);
+  }
   if (removed_) lastError_ = "This display was removed on the printer. Pair it again with a new code.";
 }
 
@@ -375,7 +412,7 @@ void PrinterLink::begin(const String& host, const String& serial, const String& 
   requestTopic_ = "device/" + serial_ + "/request";
   impl_ = new Impl();
   impl_->tls.setInsecure();  // printer uses a self-signed certificate
-  impl_->tls.setHandshakeTimeout(15);
+  impl_->tls.setHandshakeTimeout(12);
   impl_->mqtt.setServer(host_.c_str(), 8883);
   impl_->mqtt.setBufferSize(kMqttBuffer);
   impl_->mqtt.setKeepAlive(30);
@@ -393,6 +430,12 @@ void PrinterLink::end() {
     kl_ = nullptr;
   }
   if (impl_) {
+    for (int i = 0; i < 800 && impl_->connecting && !impl_->connectDone; i++) delay(20);   // let a running connect finish
+    if (impl_->connecting && !impl_->connectDone) {   // still stuck: leave it to the task rather than free it under it
+      impl_ = nullptr;
+      status_ = LinkStatus::Off;
+      return;
+    }
     impl_->mqtt.disconnect();
     impl_->tls.stop();
     delete impl_;
@@ -408,8 +451,22 @@ void PrinterLink::onMessage(uint8_t* payload, unsigned int len) {
 
 void PrinterLink::connect() {
   status_ = LinkStatus::Connecting;
-  String clientId = "panel-" + String((uint32_t)ESP.getEfuseMac(), HEX) + "-" + String(index_);
-  if (impl_->mqtt.connect(clientId.c_str(), "bblp", code_.c_str())) {
+  if (!impl_->connectDone) {   // start the background attempt; loop() comes back for the result
+    impl_->clientId = "panel-" + String((uint32_t)ESP.getEfuseMac(), HEX) + "-" + String(index_);
+    impl_->user = "bblp";
+    impl_->pass = code_;
+    impl_->connectOk = false;
+    impl_->connecting = true;
+    if (xTaskCreate(bambuConnectTask, "bambu-conn", 10 * 1024, impl_, 1, nullptr) != pdPASS) {
+      impl_->connecting = false;
+      offline_ = "Out of memory starting the connection";
+    }
+    return;
+  }
+  impl_->connecting = false;
+  impl_->connectDone = false;
+  if (impl_->connectOk) {
+    offline_.clear();
     impl_->mqtt.subscribe(reportTopic_.c_str());
     status_ = LinkStatus::Online;
     retryDelayMs_ = 2000;
@@ -419,8 +476,12 @@ void PrinterLink::connect() {
     lastPushAllMs_ = millis();
   } else {
     // 4 = bad credentials, 5 = not authorised (wrong code / Developer Mode off)
-    int rc = impl_->mqtt.state();
+    int rc = impl_->connectRc;
     status_ = (rc == 4 || rc == 5) ? LinkStatus::AuthFailed : LinkStatus::Connecting;
+    offline_ = (rc == 4 || rc == 5) ? "Wrong access code, or LAN mode / Developer mode is off on the printer."
+             : rc == -2 ? "Cannot reach " + std::string(host_.c_str()) + ":8883. Check the IP, LAN-only mode and that it is on the same Wi-Fi."
+             : rc == -4 ? "The printer did not answer in time."
+                        : "Connection failed (" + std::to_string(rc) + ").";
     retryDelayMs_ = min<uint32_t>(retryDelayMs_ * 2, 60000);
   }
 }
@@ -430,6 +491,10 @@ void PrinterLink::loop() {
   if (!impl_) return;
   if (WiFi.status() != WL_CONNECTED) {
     status_ = LinkStatus::NoWifi;
+    return;
+  }
+  if (impl_->connecting) {   // background connect running: don't touch the MQTT client
+    if (impl_->connectDone) connect();
     return;
   }
   if (!impl_->mqtt.connected()) {
@@ -461,7 +526,7 @@ bool PrinterLink::send(const std::string& json) {
     else kl_->outbox.push_back(r);
     return true;
   }
-  if (!impl_ || !impl_->mqtt.connected()) return false;
+  if (!impl_ || impl_->connecting || !impl_->mqtt.connected()) return false;
   if (logging_) terminal().sent(json, millis() / 1000);
   return impl_->mqtt.publish(requestTopic_.c_str(), (const uint8_t*)json.data(), json.size(), false);
 }
