@@ -50,7 +50,35 @@ bool gtProbe() {
 }
 bool touchOk = false;
 
+// 1 = touched (x, y set), 0 = released, -1 = nothing new / no touch chip
+int gtPoll(int& x, int& y) {
+  if (!touchOk) return -1;
+  uint8_t st = 0;
+  if (!gtRead(0x814E, &st, 1) || !(st & 0x80)) return -1;
+  uint8_t n = st & 0x0F;
+  int res = 0;
+  if (n > 0 && n <= 5) {
+    uint8_t p[8];
+    if (gtRead(0x8150, p, 8)) {
+      x = p[1] | (p[2] << 8);
+      y = p[3] | (p[4] << 8);
+#if TOUCH_ROTATION == ROTATION_INVERTED
+      x = SCREEN_W - 1 - x;
+      y = SCREEN_H - 1 - y;
+#endif
+      if (x < 0) x = 0;
+      if (x >= SCREEN_W) x = SCREEN_W - 1;
+      if (y < 0) y = 0;
+      if (y >= SCREEN_H) y = SCREEN_H - 1;
+      res = 1;
+    }
+  }
+  gtClear();
+  return res;
+}
+
 uint32_t lastTouchMs = 0;
+bool panelUp = false;
 
 #if HAS_CH422G
 // CH422G I/O expander (Waveshare 7"): write 0x01 to 0x24 = outputs enabled,
@@ -86,31 +114,14 @@ void flushCb(lv_display_t* disp, const lv_area_t* area, uint8_t* px) {
 
 void touchCb(lv_indev_t*, lv_indev_data_t* data) {
   static int16_t lx = 0, ly = 0;
+  static bool down = false;
+  int x, y;
+  int r = gtPoll(x, y);
+  if (r == 1) { lx = x; ly = y; down = true; lastTouchMs = millis(); }
+  else if (r == 0) down = false;     // r < 0: no new data, keep the last state
   data->point.x = lx;
   data->point.y = ly;
-  data->state = LV_INDEV_STATE_RELEASED;
-  if (!touchOk) return;
-  uint8_t st = 0;
-  if (!gtRead(0x814E, &st, 1)) return;
-  if (!(st & 0x80)) return;                 // no new data: keep the previous (released) state
-  uint8_t n = st & 0x0F;
-  if (n > 0 && n <= 5) {
-    uint8_t p[8];
-    if (gtRead(0x8150, p, 8)) {
-      int x = p[1] | (p[2] << 8), y = p[3] | (p[4] << 8);
-#if TOUCH_ROTATION == ROTATION_INVERTED
-      x = SCREEN_W - 1 - x;
-      y = SCREEN_H - 1 - y;
-#endif
-      if (x < 0) x = 0; if (x >= SCREEN_W) x = SCREEN_W - 1;
-      if (y < 0) y = 0; if (y >= SCREEN_H) y = SCREEN_H - 1;
-      lx = x; ly = y;
-      data->point.x = lx; data->point.y = ly;
-      data->state = LV_INDEV_STATE_PRESSED;
-      lastTouchMs = millis();
-    }
-  }
-  gtClear();
+  data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 uint32_t tickCb() { return millis(); }
@@ -128,6 +139,20 @@ void setBacklight(uint8_t percent) {
   ledcWrite(0, map(percent > 100 ? 100 : percent, 0, 100, 0, 255));
 #endif
 }
+
+bool displayReady() { return panelUp; }
+void diagClear(uint16_t c) { if (panelUp) gfx->fillScreen(c); }
+void diagRect(int x, int y, int w, int h, uint16_t c) { if (panelUp) gfx->fillRect(x, y, w, h, c); }
+void diagLine(int line, const char* text, uint16_t c, uint8_t size) {
+  if (!panelUp) return;
+  int y = 8 + line * 30;
+  gfx->fillRect(0, y - 2, SCREEN_W, 28, 0x0000);
+  gfx->setTextSize(size);
+  gfx->setTextColor(c);
+  gfx->setCursor(12, y);
+  gfx->print(text);
+}
+bool touchPoint(int& x, int& y) { return gtPoll(x, y) == 1; }
 
 uint32_t msSinceLastTouch() { return millis() - lastTouchMs; }
 
@@ -169,6 +194,7 @@ bool displayTouchBegin() {
     return false;
   }
   gfx->fillScreen(0x0000);
+  panelUp = true;
 
 #if !HAS_CH422G
   ledcSetup(0, 5000, 8);

@@ -11,7 +11,57 @@
 #include "settings.h"
 #include "ui.h"
 
+#include <esp_system.h>
+#include <esp_chip_info.h>
+
 void discoveryLoop();
+
+// ---------------------------------------------------------------- boot report
+// Survives a crash / watchdog / brownout reset (not a power cut): which start-up step was running.
+RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcCrashes, rtcStage;
+static uint32_t prevStage = 0;
+static esp_reset_reason_t bootReason;
+static const char* kStages[] = {"-", "settings", "display", "splash", "wifi", "time / ota", "printers", "ui", "running"};
+
+static const char* reasonText(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_SW: return "restart";
+    case ESP_RST_PANIC: return "CRASH (panic)";
+    case ESP_RST_INT_WDT: return "CRASH (interrupt watchdog)";
+    case ESP_RST_TASK_WDT: return "CRASH (task watchdog)";
+    case ESP_RST_WDT: return "CRASH (watchdog)";
+    case ESP_RST_BROWNOUT: return "POWER DIP (brownout)";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_EXT: return "reset button";
+    default: return "other";
+  }
+}
+static bool isCrash(esp_reset_reason_t r) {
+  return r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT || r == ESP_RST_BROWNOUT;
+}
+static void stage(uint32_t n) {
+  rtcStage = n;
+  Serial.printf("[boot] step %u: %s  (heap %u, PSRAM %u)\n", (unsigned)n, kStages[n], (unsigned)ESP.getFreeHeap(),
+                (unsigned)ESP.getFreePsram());
+}
+static void bootReport(int firstLine, bool full) {
+  char b[120];
+  snprintf(b, sizeof b, "Last restart: %s", reasonText(bootReason));
+  diagLine(firstLine, b, isCrash(bootReason) ? 0xF800 : 0xFFFF);
+  if (isCrash(bootReason)) {
+    snprintf(b, sizeof b, "It stopped during: %s  (%u times in a row)", kStages[prevStage < 9 ? prevStage : 0],
+             (unsigned)rtcCrashes);
+    diagLine(firstLine + 1, b, 0xFFE0);
+  }
+  if (!full) return;
+  snprintf(b, sizeof b, "Flash %u MB   PSRAM %u MB (%s)   chip rev %d", (unsigned)(ESP.getFlashChipSize() >> 20),
+           (unsigned)(ESP.getPsramSize() >> 20), psramFound() ? "ok" : "MISSING", (int)ESP.getChipRevision());
+  diagLine(firstLine + 2, b);
+  snprintf(b, sizeof b, "Free RAM %u KB   free PSRAM %u KB", (unsigned)(ESP.getFreeHeap() >> 10),
+           (unsigned)(ESP.getFreePsram() >> 10));
+  diagLine(firstLine + 3, b);
+}
 
 static void showMessage(const char* text) {
   lv_obj_clean(lv_screen_active());
@@ -25,10 +75,46 @@ static void showMessage(const char* text) {
   lv_timer_handler();
 }
 
+#ifdef DISPLAY_TEST
+// ---------------------------------------------------------------- hardware test (env waveshare_7in_test)
 void setup() {
   Serial.begin(115200);
+  bootReason = esp_reset_reason();
+  bool ok = displayTouchBegin();
+  Serial.printf("[test] display %s\n", ok ? "ok" : "FAILED");
+  diagClear();
+  const uint16_t bars[] = {0xF800, 0x07E0, 0x001F, 0xFFE0, 0x07FF, 0xF81F, 0xFFFF, 0x8410};
+  for (int i = 0; i < 8; i++) diagRect(i * 100, 300, 100, 180, bars[i]);
+  diagLine(0, "FusedCloud panel - hardware test", 0x07FF, 3);
+  diagLine(2, "Colour bars below: red green blue yellow cyan magenta white grey");
+  bootReport(3, true);
+  diagLine(7, "Touch the screen: a dot follows your finger", 0xFFE0);
+  setBacklight(100);
+}
+void loop() {
+  int x, y;
+  if (touchPoint(x, y)) {
+    diagRect(x - 6, y - 6, 12, 12, 0xFFFF);
+    char b[48];
+    snprintf(b, sizeof b, "touch x=%d y=%d", x, y);
+    diagLine(8, b, 0x07E0);
+    Serial.println(b);
+  }
+  delay(15);
+}
+#else
+void setup() {
+  Serial.begin(115200);
+  bootReason = esp_reset_reason();
+  if (rtcMagic != 0xF05EDC10) { rtcMagic = 0xF05EDC10; rtcCrashes = 0; rtcStage = 0; }
+  prevStage = rtcStage;
+  rtcCrashes = isCrash(bootReason) ? rtcCrashes + 1 : 0;
+  Serial.printf("\n[boot] FusedCloud panel %s, reset: %s, previous step: %s, crashes in a row: %u\n",
+                kPanelFirmwareVersion, reasonText(bootReason), kStages[prevStage < 9 ? prevStage : 0], (unsigned)rtcCrashes);
+  stage(1);
   settingsLoad();
 
+  stage(2);
   if (!displayTouchBegin()) {
     // Never carry on without a display: LVGL would crash and the board would reboot-loop.
     // Stay alive with the serial message so the cause can be read and OTA/USB re-flash still works.
@@ -37,20 +123,55 @@ void setup() {
       delay(3000);
     }
   }
-  setBacklight(settings().brightness);
+  setBacklight(settings().brightness < 20 ? 80 : settings().brightness);
 
+  if (rtcCrashes >= 3) {
+    // Safe mode: it keeps crashing at start-up. Show why on the screen instead of blinking, and start nothing
+    // else. USB flashing still works; a power cycle (or the reset button) tries a normal start again.
+    diagClear();
+    diagLine(0, "FusedCloud panel - SAFE MODE", 0xF800, 3);
+    diagLine(1, "The panel restarted several times while starting up.");
+    bootReport(2, true);
+    diagLine(7, isCrash(bootReason) && bootReason == ESP_RST_BROWNOUT
+                    ? "Power dip: use a 5 V 2 A supply and a short data cable."
+                    : "Send a photo of this screen. Press RESET to try again.", 0xFFE0);
+    diagLine(8, "Serial log: 115200 baud on the UART1 USB-C port.", 0x8410);
+    rtcCrashes = 0;   // the next reset is a normal attempt
+    for (;;) delay(1000);
+  }
+  if (isCrash(bootReason)) {   // show what happened for a moment
+    diagClear();
+    bootReport(0, true);
+    delay(2500);
+  }
+
+  stage(3);
   uiSplash();   // FusedCloud start-up animation while Wi-Fi connects
   // Saved network in range -> connected in a few seconds. Otherwise the panel
   // starts anyway and its first screen is the on-screen Wi-Fi setup.
+  stage(4);
+  if (bootReason == ESP_RST_BROWNOUT) {   // last start died of a power dip: Wi-Fi at lower power (less current)
+    WiFi.mode(WIFI_STA);
+    WiFi.setTxPower(WIFI_POWER_11dBm);
+  }
   wifiBootConnect(5000, [] { lv_timer_handler(); });   // keeps the animation running; the UI retries Wi-Fi itself
+  stage(5);
   timeSyncBegin(settings().tzOffsetMin);   // SNTP syncs whenever Wi-Fi comes up
   otaBegin();
+  stage(6);
   printers().begin();
+  stage(7);
   lv_obj_clean(lv_screen_active());
   uiBegin();
+  stage(8);
 }
 
 void loop() {
+  static bool settled = false;
+  if (!settled && millis() > 60000) {   // a minute without a crash: forget earlier crashes
+    settled = true;
+    rtcCrashes = 0;
+  }
   printers().loop();
   wifiLoop();
   otaLoop();
@@ -68,3 +189,4 @@ void loop() {
   }
   delay(5);
 }
+#endif  // DISPLAY_TEST

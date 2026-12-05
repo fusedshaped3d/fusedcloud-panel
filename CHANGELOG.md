@@ -2,6 +2,12 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.4
+- Waveshare 7": serial log now on the UART1 USB-C port (115200).
+- Boot report: after a crash, watchdog or power dip the screen shows the reason and the start-up step it stopped in. After 3 crashes in a row the panel stops in SAFE MODE with that report instead of blinking.
+- After a brownout Wi-Fi starts at lower transmit power.
+- New hardware test image `full-waveshare_7in_test.bin`: colour bars, touch dots, flash / PSRAM / reset info.
+
 ## 0.14.3
 - System page: new Boards card with mainboard and toolhead/CAN boards (chip, MHz, load, firmware) and the host computer (CPU, memory, OS).
 - Reconnect: plain Klipper printers whose IP changed are found again by their mDNS name and the new address is saved; polling backs off to 3 s while a printer is unreachable; commands sent while offline report "Printer offline" instead of hanging; queues are capped and duplicate requests dropped.
