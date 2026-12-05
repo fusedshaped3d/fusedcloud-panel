@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.12
+- Fix crash on every key press (keyboard / number pad) from 0.14.11: the "no animation" setting must be an empty transition, not NULL.
+- Draw buffers 2 x 16 lines (51 KB internal RAM) to leave more room for Wi-Fi.
+
 ## 0.14.11
 - Keyboards and number pads: bigger flat keys, instant blue on press, no key pop-ups or press animations (less redraw, no flicker while typing). One style for every keyboard.
 - Hang watch: if start-up or the screen freezes for 20 s (e.g. stuck at the logo), the panel restarts by itself and the report says "FROZE" and the step it hung in.

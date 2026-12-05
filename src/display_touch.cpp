@@ -256,8 +256,8 @@ bool displayTouchBegin() {
   // Draw buffers in fast INTERNAL RAM: LVGL renders there and only the finished pixels are copied to the
   // PSRAM frame buffer. Rendering straight into PSRAM doubles PSRAM traffic, and the LCD - which reads the
   // frame buffer from PSRAM non-stop - then misses data and the picture shakes / shifts sideways.
-  // 2 x 20 lines = 64 KB. PSRAM only if internal RAM is short.
-  const int lineSteps[] = {20, 12};
+  // PSRAM only if internal RAM is short.
+  const int lineSteps[] = {16, 10};   // 2 x 16 lines = 51 KB: leaves internal RAM for Wi-Fi and TLS
   void *buf1 = nullptr, *buf2 = nullptr;
   size_t bufBytes = 0;
   const uint32_t caps[] = {MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT};
