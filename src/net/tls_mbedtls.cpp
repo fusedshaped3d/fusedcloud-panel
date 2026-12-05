@@ -1,0 +1,101 @@
+// ESP32 TLS transport on mbedTLS with session resumption (for FTPS data channels).
+#ifdef ARDUINO
+#include <Arduino.h>
+#include <mbedtls/ctr_drbg.h>
+#include <mbedtls/entropy.h>
+#include <mbedtls/net_sockets.h>
+#include <mbedtls/ssl.h>
+
+#include "tls_transport.h"
+
+namespace {
+class MbedTls : public TlsTransport {
+ public:
+  MbedTls() {
+    mbedtls_net_init(&net_);
+    mbedtls_ssl_init(&ssl_);
+    mbedtls_ssl_config_init(&conf_);
+    mbedtls_ctr_drbg_init(&drbg_);
+    mbedtls_entropy_init(&entropy_);
+    mbedtls_ssl_session_init(&session_);
+  }
+  ~MbedTls() override {
+    close();
+    mbedtls_ssl_session_free(&session_);
+    mbedtls_ssl_free(&ssl_);
+    mbedtls_ssl_config_free(&conf_);
+    mbedtls_ctr_drbg_free(&drbg_);
+    mbedtls_entropy_free(&entropy_);
+  }
+
+  bool tcpConnect(const std::string& host, uint16_t port, int timeoutMs) override {
+    char p[8];
+    snprintf(p, sizeof p, "%u", port);
+    if (mbedtls_net_connect(&net_, host.c_str(), p, MBEDTLS_NET_PROTO_TCP) != 0) return false;
+    open_ = true;
+    return true;
+  }
+
+  bool handshake(TlsTransport* resumeFrom, int timeoutMs) override {
+    if (mbedtls_ctr_drbg_seed(&drbg_, mbedtls_entropy_func, &entropy_, (const unsigned char*)"ftps", 4) != 0) return false;
+    if (mbedtls_ssl_config_defaults(&conf_, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM,
+                                    MBEDTLS_SSL_PRESET_DEFAULT) != 0)
+      return false;
+    mbedtls_ssl_conf_authmode(&conf_, MBEDTLS_SSL_VERIFY_NONE);  // printer uses a self-signed cert
+    mbedtls_ssl_conf_rng(&conf_, mbedtls_ctr_drbg_random, &drbg_);
+    mbedtls_ssl_conf_read_timeout(&conf_, timeoutMs);
+    if (mbedtls_ssl_setup(&ssl_, &conf_) != 0) return false;
+    mbedtls_ssl_set_bio(&ssl_, &net_, mbedtls_net_send, nullptr, mbedtls_net_recv_timeout);
+    if (resumeFrom) {
+      MbedTls* from = static_cast<MbedTls*>(resumeFrom);
+      if (from->haveSession_) mbedtls_ssl_set_session(&ssl_, &from->session_);
+    }
+    uint32_t start = millis();
+    int r;
+    while ((r = mbedtls_ssl_handshake(&ssl_)) != 0) {
+      if (r != MBEDTLS_ERR_SSL_WANT_READ && r != MBEDTLS_ERR_SSL_WANT_WRITE) return false;
+      if (millis() - start > (uint32_t)timeoutMs) return false;
+    }
+    if (!resumeFrom && mbedtls_ssl_get_session(&ssl_, &session_) == 0) haveSession_ = true;
+    tls_ = true;
+    return true;
+  }
+
+  int write(const uint8_t* d, size_t len) override {
+    size_t done = 0;
+    while (done < len) {
+      int r = mbedtls_ssl_write(&ssl_, d + done, len - done);
+      if (r == MBEDTLS_ERR_SSL_WANT_WRITE || r == MBEDTLS_ERR_SSL_WANT_READ) continue;
+      if (r <= 0) return -1;
+      done += r;
+    }
+    return (int)done;
+  }
+
+  int read(uint8_t* buf, size_t len, int timeoutMs) override {
+    mbedtls_ssl_conf_read_timeout(&conf_, timeoutMs);
+    int r = mbedtls_ssl_read(&ssl_, buf, len);
+    if (r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY || r == 0) return 0;
+    if (r < 0) return -1;
+    return r;
+  }
+
+  void close() override {
+    if (tls_) mbedtls_ssl_close_notify(&ssl_);
+    if (open_) mbedtls_net_free(&net_);
+    tls_ = open_ = false;
+  }
+
+ private:
+  mbedtls_net_context net_;
+  mbedtls_ssl_context ssl_;
+  mbedtls_ssl_config conf_;
+  mbedtls_ctr_drbg_context drbg_;
+  mbedtls_entropy_context entropy_;
+  mbedtls_ssl_session session_;
+  bool haveSession_ = false, open_ = false, tls_ = false;
+};
+}  // namespace
+
+std::unique_ptr<TlsTransport> makeTlsTransport() { return std::unique_ptr<TlsTransport>(new MbedTls()); }
+#endif

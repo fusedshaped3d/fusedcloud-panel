@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install FusedCloud Touch Panel</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;background:#0b0d12;color:#e8ecf4}
+h1{font-size:26px}.b{display:flex;gap:12px;align-items:center;margin:14px 0;padding:14px;border-radius:12px;background:#151922}
+.b b{flex:1}ol{line-height:1.8;color:#aab3c5}esp-web-install-button button{background:#ff7a18;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:16px}</style></head>
+<body><h1>FusedCloud Touch Panel</h1>
+<p>First install over USB, right from this page (Chrome or Edge on a computer). After this the panel updates itself over Wi-Fi.</p>
+<ol><li>Connect the panel to the computer with a USB-C cable (the port marked UART/USB).</li>
+<li>Click Install for your board and pick the serial port.</li><li>Wait about a minute. The panel restarts and asks for Wi-Fi.</li></ol>
+<div class="b"><b>Waveshare ESP32-S3 7" (800x480)</b><esp-web-install-button manifest="manifest-waveshare_7in.json"><button slot="activate">Install</button></esp-web-install-button></div>
+<div class="b"><b>Sunton ESP32-S3 7"</b><esp-web-install-button manifest="manifest-sunton_7in.json"><button slot="activate">Install</button></esp-web-install-button></div>
+<div class="b"><b>Sunton ESP32-S3 4.3"</b><esp-web-install-button manifest="manifest-sunton_4in3.json"><button slot="activate">Install</button></esp-web-install-button></div>
+<p style="color:#8a93a6">Already installed? Use the panel: gear &gt; Updates &gt; Check for updates.</p></body></html>

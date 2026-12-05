@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bambu Touch Panel demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: workshop bench, practical, quiet.
+   IDEA: the real 4.3" ESP32 panel sitting on a bench, powered and live.
+   PICTURE: the panel itself in its bezel, full width, touchable.
+   COLOUR and TYPE: graphite bench, panel black, one Bambu green accent; Inter Tight + Inter.
+   LAYOUT: short title, the live panel, scenario buttons, notes. */
+:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121417);--ink:light-dark(#14171a,#e8eaed);--mute:light-dark(#5b636b,#9aa3ab);--card:light-dark(#ffffff,#1b1f24);--line:light-dark(#d5dade,#2a3038);--acc:#00ae42}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,40px) max(4vw,12px);max-width:1080px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,40px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:68ch}
+.bezel{background:#0b0c0e;border-radius:18px;padding:clamp(8px,1.6vw,18px);box-shadow:0 18px 40px -18px rgba(0,0,0,.55),inset 0 0 0 1px #2b2f35;position:relative}
+.bezel::after{content:"ESP32-S3 · 800×480 · GT911";position:absolute;right:20px;bottom:-24px;font-size:13px;color:var(--mute)}
+canvas{display:block;width:100%;aspect-ratio:800/480;border-radius:6px;touch-action:none;background:#111418;image-rendering:auto}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:40px 0 8px}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.warn{border-color:#e5484d55}
+.status{color:var(--mute);font-size:14px;min-height:22px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:22px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.note h2{font:700 17px "Inter Tight",sans-serif;margin:0 0 6px}
+.note p,.note li{margin:0;color:var(--mute);font-size:15px}.note ul{margin:0;padding-left:18px}
+.rotate{display:none;background:var(--acc);color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+@media (orientation:portrait) and (max-width:600px){.rotate{display:block}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Bambu Touch Panel: live demo</h1>
+  <p class="sub">This is the actual panel firmware compiled to run in your browser. Tap it like the real screen. Six printers are simulated: Bambu P1S, H2D, A1, X1C and two Klipper machines (Fused OS + Voron); they react to every button the way a printer answers the panel's MQTT commands.</p>
+  <div class="rotate">Turn your phone sideways for a bigger screen.</div>
+  <div class="bezel"><canvas id="lcd" width="800" height="480" aria-label="Touch panel screen"></canvas></div>
+  <div class="controls" aria-label="Demo scenarios">
+    <button id="b-runout" class="warn">Simulate filament runout</button>
+    <button id="b-clog" class="warn">Simulate nozzle clog</button>
+    <button id="b-ff">Fast-forward print +10%</button>
+    <button id="b-ams">Plug in / unplug AMS HT</button>
+    <button id="b-fa" class="warn">Fused OS: AI Guard alert</button>
+    <button id="b-pc" class="warn">Fused OS: power cut</button>
+    <button id="b-fs">First start (Wi-Fi setup)</button>
+    <button id="b-hm">Home screen</button>
+    <button id="b-sleep">Sleep now</button>
+    <button id="b-voron">Voron (Klipper, BoxTurtle)</button>
+    <button id="b-mesh">Voron: bed mesh</button>
+    <button id="b-code">Fused OS: show access code</button>
+    <button id="b-restart">Restart demo</button>
+  </div>
+  <div class="status" id="status">Loading panel firmware…</div>
+  <div class="notes">
+    <div class="note"><h2>Things to try</h2><ul>
+      <li>NEW Klipper: printers 5 and 6 are Klipper - "Fused Trident" (Fused OS, toolchanger) and "Voron 2.4"</li>
+      <li>NEW one home screen: brand cards (Bambu Lab, Klipper / Fused OS) - tap one to see its printers - tap a printer to open it. The house button at the top left of any printer screen comes back here.</li>
+      <li>NEW gear on the home screen: Wi-Fi (saved networks), Updates (online check and install, or upload from a computer)</li>
+      <li>Klipper screen: pick Fused Trident or Voron (tap the printer name) - its own KlipperScreen-style UI with Home, Move, Temp, Files, Macros, Console, Tune (bed mesh), Fused (AI Guard, power loss, maintenance, dryer, phone QR) and System (restarts, updates, e-stop)</li>
+      <li>Tap the printer name at the top left of the Klipper screen to switch back to a Bambu printer</li>
+      <li>Demo buttons: "Fused alert" (spaghetti) and "Power cut" then Resume print</li>
+      <li>Farm (left rail): all printers live on one screen - tap a card to switch</li>
+      <li>Settings › Theme: 5 themes + 6 accent colours; Settings › Wi-Fi: scan and connect</li>
+      <li>Machine › Care: maintenance timers with How-to steps and a wiki QR per model</li>
+      <li>Camera: Home › camera button (P1S live; X1C › Camera URL for an external camera)</li>
+      <li>Prepare › Filament: realistic AMS view + what's in the toolhead; Load to see the filament travel</li>
+      <li>Drying: P1S › Filament › tap AMS B's humidity; or Tools › Filament dryer (heated bed)</li>
+      <li>Machine › Info (all printer details) and Health (errors with QR codes)</li>
+      <li>New idle Home: tap the printer name › Studio X1C or Workshop P1S</li>
+      <li>X1C › Tools › Move › Home all: heats first, then step-by-step homing</li>
+      <li>X1C › Tools › Calibration › Start: lidar, leveling, vibration steps with animations</li>
+      <li>The H2D's runout alert: Load filament, then Resume</li>
+      <li>Prepare › Files: thumbnail grid, open a 3MF, pick AMS slots, Print</li>
+      <li>Home › tap any filament slot (A1, B2, HT1, Ext): material, colour, K profile, Load/Unload/Sync</li>
+      <li>Home › tap an AMS header (e.g. "B 2 Pro" or "HT1" on the H2D) for humidity and the dryer</li>
+      <li>Switch to Desk A1 › "Skip parts" on the model picture: tap clips on the plate, Skip</li>
+      <li>Load a slot: Studio-style route diagram + step checklist (try the H2D for dual nozzles)</li>
+      <li>Switch to Desk A1: the live filament route under the model picture</li>
+      <li>Tap a temperature (Home or Prepare › Temperature) for the numpad; choose the − / + step there</li>
+      <li>Slot pop-up › Colour › rainbow + button: custom colour or hex code</li>
+      <li>Home › Fans / Light shortcuts (tap Light to toggle, Fans for the slide-up panel)</li>
+      <li>Prepare › Filament: pick a slot › Edit material + colour, Sync, Load (animated), Unload</li>
+      <li>Switch to Desk A1: the spinning spool on the picture shows the filament in use</li>
+      <li>Printer name (top left) › switch to the H2D (AMS 2 Pro + HT) or A1 (AMS lite)</li>
+      <li>Machine › History (Reprint) and Logs</li></ul></div>
+    <div class="note"><h2>What is simulated</h2><p>Printers and their storage only. Heating, print progress (sped up), fans, lights, AMS load and filament changes are faked here; the screens, logic and commands are the same code that runs on the ESP32.</p></div>
+    <div class="note"><h2>New in this build</h2><p>Error screen in plain words with a QR to Bambu's fix guide, AMS / AMS lite / AMS 2 Pro / AMS HT auto-detection with plug-in notices, animated load/unload per machine, thumbnail file grid, per-printer history with Reprint, event logs, Fans &amp; lights panel, filament edit/sync, in-use spool. Still to come: assistant tips, print options, power-loss recovery, camera.</p></div>
+  </div>
+</main>
+<script>
+{
+  const canvas = document.getElementById("lcd");
+  const ctx = canvas.getContext("2d");
+  const status = document.getElementById("status");
+  const img = ctx.createImageData(800, 480);
+  let ex = null, mem = null, last = 0, running = false;
+
+  function wasiImports() {
+    const dec = new TextDecoder();
+    let line = "";
+    const dv = () => new DataView(mem.buffer);
+    const impl = {
+      fd_write(fd, iovs, n, nw) {
+        let total = 0;
+        for (let i = 0; i < n; i++) {
+          const p = dv().getUint32(iovs + i * 8, true), l = dv().getUint32(iovs + i * 8 + 4, true);
+          line += dec.decode(new Uint8Array(mem.buffer, p, l)); total += l;
+        }
+        let k; while ((k = line.indexOf("\n")) >= 0) { console.log(line.slice(0, k)); line = line.slice(k + 1); }
+        dv().setUint32(nw, total, true); return 0;
+      },
+      clock_time_get(id, prec, out) { dv().setBigUint64(out, BigInt(Math.round(Date.now() * 1e6)), true); return 0; },
+      random_get(buf, len) { crypto.getRandomValues(new Uint8Array(mem.buffer, buf, len)); return 0; },
+      environ_sizes_get(c, s) { dv().setUint32(c, 0, true); dv().setUint32(s, 0, true); return 0; },
+      environ_get() { return 0; },
+      args_sizes_get(c, s) { dv().setUint32(c, 0, true); dv().setUint32(s, 0, true); return 0; },
+      args_get() { return 0; },
+      proc_exit(code) { throw new Error("exit " + code); },
+      fd_close() { return 0; },
+      fd_fdstat_get(fd, out) { dv().setUint8(out, 2); return 0; },
+      fd_prestat_get() { return 8; }
+    };
+    return new Proxy(impl, { get: (t, k) => (k in t ? t[k] : () => 52) });
+  }
+
+  let bytes = null;
+  async function start() {
+    running = false;
+    status.textContent = "Loading panel firmware…";
+    try {
+      if (!bytes) bytes = await (await fetch("demo.wasm")).arrayBuffer();
+      const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasiImports() });
+      ex = instance.exports; mem = ex.memory;
+      ex._initialize();
+      ex.demo_init(-new Date().getTimezoneOffset(), Math.floor(Date.now() / 1000));
+      status.textContent = "Running. Tap the screen.";
+      running = true; last = performance.now();
+      requestAnimationFrame(frame);
+    } catch (e) {
+      status.textContent = "Could not start the demo: " + e.message;
+    }
+  }
+
+  function frame(now) {
+    if (!running) return;
+    let dt = Math.min(60, Math.max(1, now - last)); last = now;
+    try {
+      while (dt > 0) { const s = Math.min(20, dt); ex.demo_step(Math.round(s)); dt -= s; }
+      if (ex.demo_dirty()) {
+        img.data.set(new Uint8Array(mem.buffer, ex.demo_fb(), 800 * 480 * 4));
+        ctx.putImageData(img, 0, 0);
+      }
+    } catch (e) { status.textContent = "Demo stopped: " + e.message + " (press Restart)"; running = false; return; }
+    requestAnimationFrame(frame);
+  }
+
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    return [Math.round((e.clientX - r.left) * 800 / r.width), Math.round((e.clientY - r.top) * 480 / r.height)];
+  }
+  let down = false;
+  canvas.addEventListener("pointerdown", e => { if (!ex) return; down = true; canvas.setPointerCapture(e.pointerId); const [x, y] = pos(e); ex.demo_touch(x, y, 1); });
+  canvas.addEventListener("pointermove", e => { if (!ex || !down) return; const [x, y] = pos(e); ex.demo_touch(x, y, 1); });
+  const up = e => { if (!ex || !down) return; down = false; const [x, y] = pos(e); ex.demo_touch(x, y, 0); };
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+
+  const call = (fn, msg, arg) => () => { if (ex) { ex[fn](arg ?? 0); status.textContent = msg; } };
+  document.getElementById("b-runout").addEventListener("click", call("demo_runout", "Filament ran out on the shown printer (only while it is printing)."));
+  document.getElementById("b-clog").addEventListener("click", call("demo_clog", "Nozzle clog on the shown printer (only while it is printing)."));
+  document.getElementById("b-ff").addEventListener("click", call("demo_faster", "Running prints jumped ahead 10%."));
+  document.getElementById("b-ams").addEventListener("click", call("demo_plug_ams", "AMS HT plugged in or removed on the shown printer: watch for the notice."));
+  document.getElementById("b-fa").addEventListener("click", call("demo_fused_alert", "AI Guard saw spaghetti on Fused Trident: the print pauses and the Klipper screen opens."));
+  document.getElementById("b-fs").addEventListener("click", call("demo_first_start", "A new panel: connect Wi-Fi first (try Guest, or any network with an 8+ character password), then the home screen."));
+  document.getElementById("b-hm").addEventListener("click", call("demo_launcher", "Home screen: tap Bambu Lab or Klipper / Fused OS, then a printer.", -1));
+  document.getElementById("b-voron").addEventListener("click", call("demo_openp", "Voron 2.4: Klipper screen with an AFC BoxTurtle (Home > BoxTurtle), macros with parameters, temperature graph, power devices and history (System).", 5));
+  document.getElementById("b-mesh").addEventListener("click", call("demo_kmesh", "Bed mesh on the Voron: watch the progress card (open the Voron first).", 0));
+  document.getElementById("b-sleep").addEventListener("click", call("demo_sleep", "Clock screen. Tap the screen to wake (that tap presses nothing)."));
+  document.getElementById("b-code").addEventListener("click", call("demo_show_code", "Fused Trident now shows access code K7Q2-M9PD. On the panel: Home > Klipper / Fused OS > Pair Fused OS printer, type it, Pair."));
+  document.getElementById("b-pc").addEventListener("click", call("demo_fused_powercut", "Power cut on Fused Trident: open the Fused page › Resume print."));
+  document.getElementById("b-restart").addEventListener("click", start);
+  start();
+}
+</script>
+</body>
+</html>
