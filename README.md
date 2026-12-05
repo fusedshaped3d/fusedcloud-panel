@@ -140,6 +140,9 @@ pio run -e waveshare_7in -t upload --upload-port <panel-ip>
 
 ## Making a release
 
+On GitHub: **Actions > release > Run workflow**, type the version (for example `0.15.0`) and run it. Or from a
+computer:
+
 ```bash
 git tag v0.15.0
 git push --tags

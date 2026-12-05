@@ -7,6 +7,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 0.14.0 (empty = test build only)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -32,7 +37,8 @@ jobs:
       - run: pip install platformio esptool
       - name: Version from the tag
         run: |
-          V="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_TYPE" = tag ] || V="0.0.0-dev"
+          V="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_TYPE" = tag ] || V="${{ github.event.inputs.version }}"; [ -n "$V" ] || V="0.0.0-dev"
+          T="v$V"; echo "T=$T" >> $GITHUB_ENV
           echo "V=$V" >> $GITHUB_ENV
           sed -i "s/kPanelFirmwareVersion = \"[^\"]*\"/kPanelFirmwareVersion = \"$V\"/" src/platform_esp32.cpp
       - run: pio run -e ${{ matrix.env }}
@@ -45,7 +51,7 @@ jobs:
           python -m esptool --chip esp32s3 merge_bin -o out/full-${{ matrix.env }}.bin --flash_mode dio --flash_size 16MB \
             0x0 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOT 0x10000 $B/firmware.bin
           python tools/make_manifest.py --version "$V" --env ${{ matrix.env }} \
-            --bin out/firmware-${{ matrix.env }}.bin --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" > out/latest-${{ matrix.env }}.json
+            --bin out/firmware-${{ matrix.env }}.bin --repo "$GITHUB_REPOSITORY" --tag "$T" > out/latest-${{ matrix.env }}.json
       - uses: actions/upload-artifact@v4
         with:
           name: fw-${{ matrix.env }}
@@ -53,9 +59,13 @@ jobs:
 
   release:
     needs: build
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || github.event.inputs.version != ''
     runs-on: ubuntu-latest
     steps:
+      - name: Version
+        run: |
+          V="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_TYPE" = tag ] || V="${{ github.event.inputs.version }}"
+          echo "V=$V" >> $GITHUB_ENV; echo "T=v$V" >> $GITHUB_ENV
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
@@ -63,16 +73,21 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.T }}
+          name: FusedCloud Touch Panel ${{ env.T }}
+          target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true
       - name: Web installer (GitHub Pages)
         run: |
           mkdir -p site && cp docs/install/index.html site/
-          python tools/make_manifest.py --webtools --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --version "${GITHUB_REF_NAME#v}" > site/manifest-waveshare_7in.json --env waveshare_7in
-          python tools/make_manifest.py --webtools --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --version "${GITHUB_REF_NAME#v}" > site/manifest-sunton_7in.json --env sunton_7in
-          python tools/make_manifest.py --webtools --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --version "${GITHUB_REF_NAME#v}" > site/manifest-sunton_4in3.json --env sunton_4in3
+          python tools/make_manifest.py --webtools --repo "$GITHUB_REPOSITORY" --tag "$T" --version "$V" > site/manifest-waveshare_7in.json --env waveshare_7in
+          python tools/make_manifest.py --webtools --repo "$GITHUB_REPOSITORY" --tag "$T" --version "$V" > site/manifest-sunton_7in.json --env sunton_7in
+          python tools/make_manifest.py --webtools --repo "$GITHUB_REPOSITORY" --tag "$T" --version "$V" > site/manifest-sunton_4in3.json --env sunton_4in3
           cp out/full-*.bin site/
       - uses: actions/upload-pages-artifact@v3
+        continue-on-error: true   # needs Settings > Pages > Source: GitHub Actions
         with:
           path: site
       - uses: actions/deploy-pages@v4
+        continue-on-error: true
