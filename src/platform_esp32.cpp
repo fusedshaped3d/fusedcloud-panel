@@ -73,8 +73,12 @@ bool beepReady = false;
 void beep(int count) {
 #if PIN_BUZZER >= 0
   if (!beepReady) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    ledcAttach(PIN_BUZZER, 2700, 8);
+#else
     ledcSetup(2, 2700, 8);
     ledcAttachPin(PIN_BUZZER, 2);
+#endif
     beepReady = true;
   }
   beepsLeft = count;
@@ -90,7 +94,11 @@ void beepLoop() {
 #if PIN_BUZZER >= 0
   if (!beepsLeft || millis() < beepNext) return;
   beepOn = !beepOn;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWriteTone(PIN_BUZZER, beepOn ? 2700 : 0);
+#else
   ledcWriteTone(2, beepOn ? 2700 : 0);
+#endif
   if (!beepOn) beepsLeft--;
   beepNext = millis() + (beepOn ? 90 : 110);
 #endif

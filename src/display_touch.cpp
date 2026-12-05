@@ -136,7 +136,11 @@ void setBacklight(uint8_t percent) {
 #if HAS_CH422G
   exioSet(CH422G_EXIO_BL, percent > 0);   // on/off only on this board
 #else
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(PIN_BACKLIGHT, map(percent > 100 ? 100 : percent, 0, 100, 0, 255));
+#else
   ledcWrite(0, map(percent > 100 ? 100 : percent, 0, 100, 0, 255));
+#endif
 #endif
 }
 
@@ -225,7 +229,8 @@ bool displayTouchBegin() {
       PIN_B0, PIN_B1, PIN_B2, PIN_B3, PIN_B4,
       0 /* hsync_polarity */, HSYNC_FRONT, HSYNC_PULSE, HSYNC_BACK,
       0 /* vsync_polarity */, VSYNC_FRONT, VSYNC_PULSE, VSYNC_BACK,
-      1 /* pclk_active_neg */, pclkMhz * 1000000);
+      1 /* pclk_active_neg */, pclkMhz * 1000000, false /* useBigEndian */, 0 /* de_idle_high */,
+      0 /* pclk_idle_high */, SCREEN_W * 10 /* bounce buffer: 10 lines in internal RAM feed the LCD */);
   gfx = new Arduino_RGB_Display(SCREEN_W, SCREEN_H, rgbpanel, 0, true);
   if (!gfx->begin()) {
     Serial.println("[display] RGB panel init failed");
@@ -236,8 +241,12 @@ bool displayTouchBegin() {
   panelUp = true;
 
 #if !HAS_CH422G
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcAttach(PIN_BACKLIGHT, 5000, 8);
+#else
   ledcSetup(0, 5000, 8);
   ledcAttachPin(PIN_BACKLIGHT, 0);
+#endif
 #endif
   setBacklight(80);
 
