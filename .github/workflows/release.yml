@@ -79,6 +79,9 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: out/*
           generate_release_notes: true
+          # versions with a dash (0.15.0-beta1) are test releases: not "latest", so panels don't auto-update to them
+          prerelease: ${{ contains(env.V, '-') }}
+          make_latest: ${{ !contains(env.V, '-') }}
       - name: Web installer (GitHub Pages)
         run: |
           mkdir -p site && cp docs/install/index.html site/
