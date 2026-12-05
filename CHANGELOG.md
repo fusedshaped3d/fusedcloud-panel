@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.1
+- Fix boot loop on the Waveshare 7" (ESP_ERR_NO_MEM, esp_timer_create, gpio_set_level(227)): own GT911 driver that never touches the expander-controlled reset pin, PSRAM check, safe display init (stays alive and prints the cause instead of rebooting), smaller LVGL buffers as fallback.
+- No more `nvs_open NOT_FOUND` on first start and no `connect failed 0x300a` when no Wi-Fi is saved yet.
+
 ## v0.14.0 - Macros, live calibration progress, multi-material, HelixScreen-style tools, SD card, GitHub OTA
 - **Macros fixed and upgraded**: descriptions now match lower-case macro names; each macro's parameters are read from the printer's config (`params.BED|default(60)`, `params['TEMP']`, `params.get('SPEED', 300)`) and shown as fields with the defaults filled in; search; favourites (first in the list and on Home); ▶ runs straight away; confirm while printing; macros re-read after a Klipper restart.
 - **Live progress for calibrations and macros**: a card with an animation per type (probe grid for bed mesh / probe / screws, moving wave for input shaper and belts, temperature curve for PID, tilting gantry for QGL / Z tilt, X-Y-Z for homing, spinner for Fused self-test, setup, heating and any macro), a progress bar from the printer's own messages (probe points vs mesh size, test frequency per axis, QGL retries, PID samples), elapsed time and the latest message. After 5 s it shrinks into a pill in the top bar (tap to open). Done / failed with a beep; Klipper's idle state tells when it really finished.
