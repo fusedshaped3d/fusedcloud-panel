@@ -15,6 +15,7 @@
 //  System   restart / reboot / shutdown / e-stop, updates, panel (switch printer, settings, farm)
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <cstdio>
 #include <cstring>
 #include <strings.h>

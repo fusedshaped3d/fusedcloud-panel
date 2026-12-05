@@ -17,6 +17,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         env: [waveshare_7in, sunton_7in, sunton_4in3]
     steps:
