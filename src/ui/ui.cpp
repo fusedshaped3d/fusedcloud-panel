@@ -284,8 +284,69 @@ void uiBegin() {
 
 void uiSplash() { ui::uiSplashBegin(); }
 
+namespace ui {
+namespace {
+// Firmware update: ask once per new version, and cover the screen while it installs.
+// something modal open on top (a dialog, keyboard, pop-up) - the launcher home itself doesn't count
+bool modalOpen() {
+  lv_obj_t* top = lv_layer_top();
+  int n = 0;
+  for (uint32_t i = 0; i < lv_obj_get_child_count(top); i++) {
+    lv_obj_t* o = lv_obj_get_child(top, i);
+    if (!lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) && lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) n++;
+  }
+  return n > (launcherOpen() ? 1 : 0);
+}
+
+void otaRefresh() {
+  static std::string asked;
+  static lv_obj_t *cover = nullptr, *bar = nullptr, *txt = nullptr;
+  OtaInfo o = otaInfo();
+  if (o.state == OtaState::Available && o.latest != asked && !modalOpen()) {
+    asked = o.latest;
+    std::string t = "Version " + o.latest + " is available (you have " + kPanelFirmwareVersion +
+                    "). Install it now? The panel restarts in about a minute; your printers and settings are kept.";
+    confirm(LV_SYMBOL_DOWNLOAD "  Panel update", t.c_str(), "Install", cGreen(), [] { otaInstall(); });
+  }
+  bool show = o.state == OtaState::Installing || o.state == OtaState::Done;
+  if (show && !cover) {
+    cover = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(cover, 800, 480);
+    lv_obj_set_style_bg_color(cover, cBg(), 0);
+    lv_obj_set_style_bg_opa(cover, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(cover, 0, 0);
+    lv_obj_set_style_radius(cover, 0, 0);
+    lv_obj_remove_flag(cover, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(cover, LV_OBJ_FLAG_CLICKABLE);   // swallow taps while updating
+    lv_obj_t* h = label(cover, LV_SYMBOL_DOWNLOAD "  Updating the panel", &lv_font_montserrat_28, cText());
+    lv_obj_align(h, LV_ALIGN_CENTER, 0, -70);
+    bar = lv_bar_create(cover);
+    lv_obj_set_size(bar, 560, 18);
+    lv_obj_align(bar, LV_ALIGN_CENTER, 0, 0);
+    txt = label(cover, "", &lv_font_montserrat_16, cMuted());
+    lv_obj_align(txt, LV_ALIGN_CENTER, 0, 50);
+  }
+  if (!show && cover) {
+    lv_obj_delete(cover);
+    cover = bar = txt = nullptr;
+    if (o.state == OtaState::Failed) toast((LV_SYMBOL_WARNING "  Update failed: " + o.message).c_str(), cRed());
+  }
+  if (cover) {
+    lv_bar_set_value(bar, o.pct, LV_ANIM_OFF);
+    std::string t = o.state == OtaState::Done ? "Done. Restarting..."
+                    : std::to_string(o.pct) + "%  " + (o.message.empty() ? "Downloading " + o.latest : o.message) +
+                          "\nKeep the panel powered. Printers keep printing.";
+    lv_label_set_text(txt, t.c_str());
+    lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(txt, LV_ALIGN_CENTER, 0, 50);
+  }
+}
+}  // namespace
+}  // namespace ui
+
 void uiRefresh() {
   using namespace ui;
+  otaRefresh();
   activityTick();
   rebuildIfNeeded();
   {   // the file browser follows the active printer (FTPS for Bambu, Moonraker for Klipper)

@@ -101,7 +101,26 @@ void checkTask(void*) {
   vTaskDelete(nullptr);
 }
 
+std::string installOnce();
+
 void installTask(void*) {
+  std::string err = installOnce();
+  if (!err.empty() && err.find("Checksum") == std::string::npos && err.find("space") == std::string::npos) {
+    setInfo(OtaState::Installing, 0, "Retrying...");   // a dropped connection: try once more
+    delay(2000);
+    err = installOnce();
+  }
+  if (err.empty()) {
+    setInfo(OtaState::Done, 100, "Updated. Restarting...");
+    delay(2500);
+    ESP.restart();
+  }
+  setInfo(OtaState::Failed, 0, err);
+  busy = false;
+  vTaskDelete(nullptr);
+}
+
+std::string installOnce() {
   WiFiClient plain;
   WiFiClientSecure tls;
   HTTPClient http;
@@ -147,14 +166,7 @@ void installTask(void*) {
     if (!err.empty()) Update.abort();
   }
   http.end();
-  if (err.empty()) {
-    setInfo(OtaState::Done, 100, "Updated. Restarting...");
-    delay(2500);
-    ESP.restart();
-  }
-  setInfo(OtaState::Failed, 0, err);
-  busy = false;
-  vTaskDelete(nullptr);
+  return err;
 }
 
 bool webAllowed() { return webUntil && (int32_t)(webUntil - millis()) > 0; }
@@ -232,7 +244,7 @@ void otaInstall() {
   if (busy || otaInfo().state != OtaState::Available) return;
   busy = true;
   setInfo(OtaState::Installing, 0, "");
-  xTaskCreate(installTask, "ota_install", 10240, nullptr, 1, nullptr);
+  xTaskCreate(installTask, "ota_install", 12288, nullptr, 1, nullptr);
 }
 
 std::string otaManifestUrl() {
@@ -266,6 +278,18 @@ void otaBegin() {
 
 void otaLoop() {
   bool up = WiFi.status() == WL_CONNECTED;
+  // look for a new version by itself: 1 minute after Wi-Fi is up, then every 12 hours (the panel shows a notice)
+  static uint32_t upSince = 0, lastAuto = 0;
+  if (!up) upSince = 0;
+  else if (!upSince) upSince = millis();
+  if (up && upSince && millis() - upSince > 60000 && !busy &&
+      (!lastAuto || millis() - lastAuto > 12UL * 3600UL * 1000UL)) {
+    OtaState st = otaInfo().state;
+    if (st != OtaState::Installing && st != OtaState::Done && st != OtaState::Available) {
+      lastAuto = millis();
+      otaCheck();
+    }
+  }
   if (up && !serverOn) { server.begin(); serverOn = true; }
   if (serverOn) server.handleClient();
   // ArduinoOTA only listens while the panel allows computer updates

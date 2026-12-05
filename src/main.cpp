@@ -13,6 +13,7 @@
 namespace ui { void toast(const char* text, lv_color_t color); }
 
 #include <esp_system.h>
+#include <esp_ota_ops.h>
 #include <esp_heap_caps.h>
 #include <string>
 #if __has_include(<esp_core_dump.h>)
@@ -187,9 +188,12 @@ void setup() {
   prevMinInternal = rtcMinInternal;
   // Internal RAM (~300 KB) is what Wi-Fi, timers and task stacks need. ESP32 Arduino puts every allocation
   // up to 4 KB there - so thousands of small LVGL objects filled it and Wi-Fi crashed (esp_timer_create /
-  // os_timer_setfn: ESP_ERR_NO_MEM). Send everything bigger than 32 bytes to the 8 MB PSRAM first instead;
+  // os_timer_setfn: ESP_ERR_NO_MEM). Send allocations to the 8 MB PSRAM first instead;
   // drivers that need internal RAM ask for it explicitly and still get it.
-  if (psramFound()) heap_caps_malloc_extmem_enable(32);
+  // 0: every ordinary allocation tries PSRAM first. Internal RAM is left to what explicitly asks for it
+  // (Wi-Fi driver, timers, task stacks, draw buffers). With 32 it still ran down to 9 KB and Wi-Fi
+  // connect / the phone setup page crashed.
+  if (psramFound()) heap_caps_malloc_extmem_enable(0);
   // Watchdog on the UI task: if start-up or the main loop hangs for 20 s (e.g. stuck at the logo), the
   // panel restarts by itself and the crash report shows the step and where it hung (task watchdog).
   xTaskCreatePinnedToCore(hangWatch, "hangwatch", 3072, nullptr, configMAX_PRIORITIES - 2, nullptr, 0);
@@ -223,7 +227,24 @@ void setup() {
     diagLine(8, "Serial log: 115200 baud on the UART1 USB-C port.", 0x8410);
     rtcCrashes = 0;   // the next reset is a normal attempt
     watchOff = true;
-    for (;;) delay(1000);
+    // The other app slot still holds the version from before the last update: offer to go back to it.
+    const esp_partition_t* run = esp_ota_get_running_partition();
+    const esp_partition_t* other = run ? esp_ota_get_next_update_partition(run) : nullptr;
+    esp_app_desc_t od;
+    bool canBack = other && esp_ota_get_partition_description(other, &od) == ESP_OK;   // empty after a USB flash
+    if (canBack) diagLine(10, "Tap the screen to go back to the previous version", 0x07E0, 3);
+    for (;;) {
+      int x, y;
+      if (canBack && touchPoint(x, y)) {
+        diagLine(12, "Switching back... restarting", 0x07E0);
+        if (esp_ota_set_boot_partition(other) == ESP_OK) {
+          delay(800);
+          ESP.restart();
+        }
+        diagLine(12, "Could not switch back", 0xF800);
+      }
+      delay(30);
+    }
   }
   if (isCrash(bootReason)) {   // show what happened for a moment
     diagClear();

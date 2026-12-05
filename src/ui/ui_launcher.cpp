@@ -484,12 +484,16 @@ void wifiPassword(const std::string& ssid, bool secure) {
   lv_obj_align(label(bg, ("Password for \"" + ssid + "\"").c_str(), &lv_font_montserrat_16, cText()), LV_ALIGN_TOP_LEFT, 10, 10);
   lv_obj_t* ta = lv_textarea_create(bg);
   lv_textarea_set_one_line(ta, true);
-  lv_textarea_set_password_mode(ta, true);
+  lv_textarea_set_password_mode(ta, false);   // shown while typing (eye button hides it)
   lv_obj_set_size(ta, 500, 48);
   lv_obj_align(ta, LV_ALIGN_TOP_LEFT, 10, 40);
   lv_obj_t* eye = button(bg, LV_SYMBOL_EYE_OPEN, cCard2(), 56, 48);
   lv_obj_align(eye, LV_ALIGN_TOP_LEFT, 520, 40);
-  onClick(eye, [ta] { lv_textarea_set_password_mode(ta, !lv_textarea_get_password_mode(ta)); });
+  onClick(eye, [ta, eye] {
+    bool hide = !lv_textarea_get_password_mode(ta);
+    lv_textarea_set_password_mode(ta, hide);
+    lv_label_set_text(lv_obj_get_child(eye, 0), hide ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN);
+  });
   lv_obj_t* ok = button(bg, "Connect", cBlue(), 100, 48);
   lv_obj_align(ok, LV_ALIGN_TOP_RIGHT, -10, 40);
   lv_obj_t* cancel = button(bg, "Cancel", cCard2(), 96, 48);
