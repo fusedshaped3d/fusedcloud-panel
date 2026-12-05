@@ -82,6 +82,14 @@ void setup() {
   bootReason = esp_reset_reason();
   bool ok = displayTouchBegin();
   Serial.printf("[test] display %s\n", ok ? "ok" : "FAILED");
+  if (!ok) {
+    for (;;) {   // no picture: report on serial every few seconds and blink the error code
+      Serial.printf("[test] DISPLAY FAILED, code %d (1 = no PSRAM, 2 = RGB panel, 3 = memory). Flash %u MB, PSRAM %u MB, "
+                    "reset: %s\n", displayError(), (unsigned)(ESP.getFlashChipSize() >> 20),
+                    (unsigned)(ESP.getPsramSize() >> 20), reasonText(bootReason));
+      blinkError(displayError());
+    }
+  }
   diagClear();
   const uint16_t bars[] = {0xF800, 0x07E0, 0x001F, 0xFFE0, 0x07FF, 0xF81F, 0xFFFF, 0x8410};
   for (int i = 0; i < 8; i++) diagRect(i * 100, 300, 100, 180, bars[i]);
@@ -119,8 +127,8 @@ void setup() {
     // Never carry on without a display: LVGL would crash and the board would reboot-loop.
     // Stay alive with the serial message so the cause can be read and OTA/USB re-flash still works.
     for (;;) {
-      Serial.println("Display init failed - check board_pins.h and the PSRAM setting (qio_opi, 8 MB OPI)");
-      delay(3000);
+      Serial.printf("Display init failed, code %d (1 = no PSRAM, 2 = RGB panel, 3 = memory)\n", displayError());
+      blinkError(displayError());
     }
   }
   setBacklight(settings().brightness < 20 ? 80 : settings().brightness);

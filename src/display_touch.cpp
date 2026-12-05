@@ -79,6 +79,7 @@ int gtPoll(int& x, int& y) {
 
 uint32_t lastTouchMs = 0;
 bool panelUp = false;
+int gDisplayError = 0;   // 0 ok, 1 no PSRAM, 2 RGB panel start failed, 3 draw buffers
 
 #if HAS_CH422G
 // CH422G I/O expander (Waveshare 7"): write 0x01 to 0x24 = outputs enabled,
@@ -141,6 +142,18 @@ void setBacklight(uint8_t percent) {
 }
 
 bool displayReady() { return panelUp; }
+int displayError() { return gDisplayError; }
+
+// No picture: tell what failed with the backlight. N short flashes, pause, repeat (N = displayError()).
+void blinkError(int n) {
+  for (int i = 0; i < n; i++) {
+    setBacklight(100);
+    delay(250);
+    setBacklight(0);
+    delay(250);
+  }
+  delay(1500);
+}
 void diagClear(uint16_t c) { if (panelUp) gfx->fillScreen(c); }
 void diagRect(int x, int y, int w, int h, uint16_t c) { if (panelUp) gfx->fillRect(x, y, w, h, c); }
 void diagLine(int line, const char* text, uint16_t c, uint8_t size) {
@@ -159,10 +172,6 @@ uint32_t msSinceLastTouch() { return millis() - lastTouchMs; }
 bool displayTouchBegin() {
   Serial.printf("[boot] free heap %u, PSRAM %u (found: %s)\n", (unsigned)ESP.getFreeHeap(),
                 (unsigned)ESP.getFreePsram(), psramFound() ? "yes" : "NO");
-  if (!psramFound()) {   // the RGB frame buffer lives in PSRAM; without it init would crash with ESP_ERR_NO_MEM
-    Serial.println("[boot] PSRAM not available: use an ESP32-S3 N16R8 and keep memory_type = qio_opi");
-    return false;
-  }
   Wire.begin(PIN_TOUCH_SDA, PIN_TOUCH_SCL);
   Wire.setClock(400000);
 #if HAS_CH422G
@@ -189,8 +198,14 @@ bool displayTouchBegin() {
     if (PIN_TOUCH_INT >= 0) pinMode(PIN_TOUCH_INT, INPUT);
   }
 #endif
+  if (!psramFound()) {   // the 768 KB frame buffer lives in PSRAM
+    Serial.println("[display] PSRAM not found: the screen cannot start (board needs 8 MB OPI PSRAM enabled)");
+    gDisplayError = 1;
+    return false;
+  }
   if (!gfx->begin()) {
     Serial.println("[display] RGB panel init failed");
+    gDisplayError = 2;
     return false;
   }
   gfx->fillScreen(0x0000);
@@ -232,6 +247,7 @@ bool displayTouchBegin() {
   }
   if (!buf1) {
     Serial.println("[display] LVGL draw buffer allocation failed");
+    gDisplayError = 3;
     return false;
   }
   lv_display_set_buffers(disp, buf1, buf2, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);

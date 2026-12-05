@@ -13,3 +13,5 @@ void diagLine(int line, const char* text, uint16_t rgb565 = 0xFFFF, uint8_t size
 void diagRect(int x, int y, int w, int h, uint16_t rgb565);
 bool touchPoint(int& x, int& y);   // raw GT911 read (hardware test)
 bool displayReady();
+int displayError();        // 0 ok, 1 no PSRAM, 2 RGB panel failed, 3 draw buffers
+void blinkError(int n);   // flash the backlight n times (no picture available)

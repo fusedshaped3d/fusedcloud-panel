@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.14.5
+- No picture? The backlight blinks the reason: 1 flash = no PSRAM, 2 = RGB panel did not start, 3 = out of memory. Also printed on the serial log every few seconds.
+- Expander (backlight, LCD / touch reset) is set up before the PSRAM check, so the blink code always works.
+
 ## 0.14.4
 - Waveshare 7": serial log now on the UART1 USB-C port (115200).
 - Boot report: after a crash, watchdog or power dip the screen shows the reason and the start-up step it stopped in. After 3 crashes in a row the panel stops in SAFE MODE with that report instead of blinking.
