@@ -215,7 +215,7 @@ lv_obj_t* filamentPath(lv_obj_t* parent, int w, int h, bool compact) {
   d->h = h;
   d->compact = compact;
   lv_obj_set_user_data(v, d);
-  d->timer = lv_timer_create(animTick, 40, v);
+  d->timer = lv_timer_create(animTick, 80, v);   // 12 fps is enough for a hint of motion
   lv_obj_add_event_cb(v, [](lv_event_t* e) {
     lv_obj_t* o = (lv_obj_t*)lv_event_get_target(e);
     PathData* pd = (PathData*)lv_obj_get_user_data(o);

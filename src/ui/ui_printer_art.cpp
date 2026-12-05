@@ -293,7 +293,7 @@ lv_obj_t* printerArt(lv_obj_t* parent, int w, int h, const char* model) {
   d->look = lookOf(model ? model : "");
   lv_obj_set_user_data(v, d);
   build(v, d);
-  d->timer = lv_timer_create(tick, 40, v);
+  d->timer = lv_timer_create(tick, 80, v);   // 12 fps is enough for a hint of motion
   lv_obj_add_event_cb(v, [](lv_event_t* e) {
     lv_obj_t* o = (lv_obj_t*)lv_event_get_target(e);
     ArtData* ad = (ArtData*)lv_obj_get_user_data(o);

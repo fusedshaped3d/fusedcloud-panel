@@ -17,7 +17,10 @@ bool isHeating(float cur, float target) {
   return !std::isnan(cur) && !std::isnan(target) && target > 0 && cur < target - 3;
 }
 
-void fadeIn(lv_obj_t* obj, int ms) { lv_obj_fade_in(obj, ms, 0); }
+// Fades only with Animations on: a fade redraws the whole object through an opacity layer every frame.
+void fadeIn(lv_obj_t* obj, int ms) {
+  if (motionOn()) lv_obj_fade_in(obj, ms, 0);
+}
 
 // ---------------------------------------------------------------- pulse
 namespace {

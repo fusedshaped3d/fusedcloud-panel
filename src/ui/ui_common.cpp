@@ -77,21 +77,13 @@ lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, lv_co
   return l;
 }
 
-// Pressed look for anything tappable: shrink a little and brighten, with a short transition.
+// Pressed look for anything tappable: a white outline, instantly. (It used to shrink the button with an
+// animation; scaling makes LVGL render the button into a separate layer every frame - slow on this board,
+// and it made taps feel laggy and the picture flicker.)
 void pressFeedback(lv_obj_t* o) {
-  static lv_style_transition_dsc_t tr;
-  static const lv_style_prop_t props[] = {LV_STYLE_TRANSFORM_SCALE_X, LV_STYLE_TRANSFORM_SCALE_Y, LV_STYLE_BG_OPA, (lv_style_prop_t)0};
-  static bool init = false;
-  if (!init) {
-    lv_style_transition_dsc_init(&tr, props, lv_anim_path_ease_out, 90, 0, nullptr);
-    init = true;
-  }
-  if (!settings().motion) return;
-  lv_obj_set_style_transform_scale(o, 244, LV_STATE_PRESSED);
-  lv_obj_set_style_transform_pivot_x(o, lv_pct(50), 0);
-  lv_obj_set_style_transform_pivot_y(o, lv_pct(50), 0);
-  lv_obj_set_style_transition(o, &tr, 0);
-  lv_obj_set_style_transition(o, &tr, LV_STATE_PRESSED);
+  lv_obj_set_style_outline_color(o, lv_color_white(), LV_STATE_PRESSED);
+  lv_obj_set_style_outline_width(o, 2, LV_STATE_PRESSED);
+  lv_obj_set_style_outline_pad(o, 0, LV_STATE_PRESSED);
 }
 
 // Keys (keyboard, numpad, code pad): big flat keys, instant blue on press, no press animation
