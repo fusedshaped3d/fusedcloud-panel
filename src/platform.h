@@ -43,6 +43,7 @@ std::string wifiSsid();
 // network it can see, and moves to another saved one if the link drops.
 std::vector<std::string> wifiSavedList();
 void wifiForget(const std::string& ssid);
+void wifiRemember(const std::string& ssid, const std::string& password);
 
 // Over-the-air updates.
 //  - From the panel: "Check for updates" reads a small JSON manifest

@@ -5,7 +5,7 @@
 #include "display_touch.h"
 #include "platform.h"
 
-const char* const kPanelFirmwareVersion = "0.16.5";
+const char* const kPanelFirmwareVersion = "0.16.6";
 
 std::string panelIp() { return WiFi.localIP().toString().c_str(); }
 int wifiRssi() { return WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : -127; }
@@ -176,6 +176,10 @@ void wifiForget(const std::string& ssid) {
   std::vector<Saved> v = loadSaved();
   v.erase(std::remove_if(v.begin(), v.end(), [&](const Saved& x) { return x.ssid == ssid; }), v.end());
   storeSaved(v);
+}
+
+void wifiRemember(const std::string& ssid, const std::string& pass) {
+  if (!ssid.empty()) rememberNet(ssid, pass);
 }
 
 void wifiConnectTo(const std::string& ssid, const std::string& passIn) {

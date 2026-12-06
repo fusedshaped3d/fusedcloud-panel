@@ -4,6 +4,7 @@
 #include <WiFi.h>
 #include <WiFiManager.h>
 
+#include "platform.h"
 #include "profiles.h"
 
 namespace {
@@ -84,29 +85,17 @@ void settingsFactoryReset() {
 }
 
 bool wifiSetup(bool forcePortal) {
+  WiFi.persistent(true);
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
   WiFiManager wm;
   wm.setConnectTimeout(20);
   wm.setConfigPortalTimeout(600);
-  wm.setTitle("Bambu Touch Panel");
-  wm.setSaveConfigCallback([] { shouldSave = true; });
-
-  WiFiManagerParameter pName("name", "First printer name (optional, more can be added on the panel)", gSettings.printerName.c_str(), 24);
-  WiFiManagerParameter pHost("host", "Printer IP (printer screen: WLAN)", gSettings.host.c_str(), 40);
-  WiFiManagerParameter pSerial("serial", "Printer serial number", gSettings.serial.c_str(), 24);
-  WiFiManagerParameter pCode("code", "Access code (8 characters)", gSettings.accessCode.c_str(), 9);
-  WiFiManagerParameter pModel("model", "Model: A1 mini, A1, P1P, P1S, P2S, X1C, X1E, X2D, H2D, H2S, H2C (blank = auto)",
-                              gSettings.model.c_str(), 12);
-  wm.addParameter(&pName);
-  wm.addParameter(&pHost);
-  wm.addParameter(&pSerial);
-  wm.addParameter(&pCode);
-  WiFiManagerParameter pHub("hub", "Hub address, optional (e.g. http://192.168.1.10:8000)", gSettings.hubUrl.c_str(), 64);
-  wm.addParameter(&pModel);
-  wm.addParameter(&pHub);
+  wm.setTitle("FusedCloud Panel Wi-Fi");
+  wm.setDarkMode(true);
 
   char apName[24];
-  snprintf(apName, sizeof(apName), "BambuPanel-%04X", (uint16_t)(ESP.getEfuseMac() & 0xFFFF));
+  snprintf(apName, sizeof(apName), "FusedCloud-%04X", (uint16_t)(ESP.getEfuseMac() & 0xFFFF));
 
   bool ok;
   if (forcePortal)
@@ -114,25 +103,8 @@ bool wifiSetup(bool forcePortal) {
   else
     ok = wm.autoConnect(apName);
 
-  if (shouldSave) {
-    gSettings.printerName = pName.getValue();
-    gSettings.host = pHost.getValue();
-    gSettings.serial = pSerial.getValue();
-    gSettings.accessCode = pCode.getValue();
-    gSettings.model = pModel.getValue();
-    gSettings.hubUrl = pHub.getValue();
-    gSettings.hubUrl.trim();
-    while (gSettings.hubUrl.endsWith("/")) gSettings.hubUrl.remove(gSettings.hubUrl.length() - 1);
-    gSettings.host.trim();
-    gSettings.serial.trim();
-    gSettings.accessCode.trim();
-    gSettings.model.trim();
-    if (gSettings.model.isEmpty()) {
-      const char* guess = guessModelFromSerial(gSettings.serial.c_str());
-      if (guess) gSettings.model = guess;
-    }
-    settingsSave();
-    shouldSave = false;
+  if (ok && WiFi.status() == WL_CONNECTED) {
+    wifiRemember(WiFi.SSID().c_str(), WiFi.psk().c_str());
   }
   WiFi.setAutoReconnect(true);
   return ok && WiFi.status() == WL_CONNECTED;

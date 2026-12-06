@@ -262,7 +262,7 @@ void setup() {
     WiFi.mode(WIFI_STA);
     WiFi.setTxPower(WIFI_POWER_11dBm);
   }
-  wifiBootConnect(5000, [] { lv_timer_handler(); beat(); });   // keeps the animation running; the UI retries Wi-Fi itself
+  wifiBootConnect(8000, [] { lv_timer_handler(); beat(); });   // keeps the animation running; the UI retries Wi-Fi itself
   stage(5);
   timeSyncBegin(settings().tzOffsetMin);   // SNTP syncs whenever Wi-Fi comes up
   otaBegin();
@@ -303,9 +303,10 @@ void loop() {
   // screen sleep (clock / off, touch to wake) is handled by the UI: ui/ui_sleep.cpp
 
   if (uiPortalRequested()) {
-    showMessage("Setup portal open\n\nJoin Wi-Fi \"BambuPanel-XXXX\" on your phone.");
+    showMessage("Setup portal open\n\nJoin Wi-Fi \"FusedCloud-XXXX\" on your phone.");
     watchOff = true;   // the phone portal waits for the user
     wifiSetup(true);
+    delay(300);
     ESP.restart();
   }
   delay(2);   // short: the touch is read from lv_timer_handler()

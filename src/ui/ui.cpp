@@ -189,6 +189,15 @@ void goTo(Page p) {
     setVisible(pages[i], i == (int)p);
     styleNav(i, i == (int)p);
   }
+  switch (current) {
+    case Page::Home: homeRefresh(); break;
+    case Page::Farm: farmRefresh(); break;
+    case Page::Prepare: prepareRefresh(); break;
+    case Page::Tools: toolsRefresh(); break;
+    case Page::Machine: machineRefresh(); break;
+    case Page::Settings: settingsRefresh(); break;
+    default: break;
+  }
 }
 
 bool portalWanted() {

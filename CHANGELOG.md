@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.6
+- Phone Wi-Fi setup portal (`FusedCloud-XXXX`): simplified to SSID & password only, saves credentials into `wifi_nets` via `wifiRemember()` so boot reconnects reliably without error popups, and increased boot Wi-Fi wait to 8 s.
+- Faster page switching: `goTo()` refreshes the target page immediately on tap.
+
 ## 0.16.5
 - Settings > Display: show clear notice on Waveshare 7" (`HAS_CH422G`) that backlight hardware is On/Off only (no PWM dimming) instead of a non-functional brightness slider.
 
