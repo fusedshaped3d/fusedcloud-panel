@@ -1023,10 +1023,16 @@ void buildFiles(lv_obj_t* sec) {
 }
 
 void refreshFiles() {
-  static bool asked = false;
-  if (!asked && files().listing().version == 0) {  // first visit: read the root folder
-    asked = true;
-    openDir(curDir);
+  static int askedIdx = -1;
+  int curIdx = printers().hasAny() ? printers().activeIndex() : -1;
+  if (curIdx >= 0 && (askedIdx != curIdx || files().listing().version == 0)) {
+    static uint32_t lastAskMs = 0;
+    if (askedIdx != curIdx || millis() - lastAskMs > 3000) {
+      askedIdx = curIdx;
+      lastAskMs = millis();
+      curDir = "/";
+      openDir(curDir);
+    }
   }
   FileListing l = files().listing();
   setVisible(fBusy, l.busy);

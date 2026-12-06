@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.7
+- Prepare > Files: reset directory and re-fetch file listing when switching between printers (fixes `asked` flag staying `true` across printer switches).
+- Machine > Fans & Lights: update local fan speed and light state optimistically on touch so sliders/switches respond instantly without snapping back while waiting for the next printer report.
+
 ## 0.16.6
 - Phone Wi-Fi setup portal (`FusedCloud-XXXX`): simplified to SSID & password only, saves credentials into `wifi_nets` via `wifiRemember()` so boot reconnects reliably without error popups, and increased boot Wi-Fi wait to 8 s.
 - Faster page switching: `goTo()` refreshes the target page immediately on tap.

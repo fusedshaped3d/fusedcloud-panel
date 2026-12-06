@@ -288,7 +288,7 @@ void uiBegin() {
   }
   bootStep(12);
   uiRefresh();
-  if (!refreshTimer) refreshTimer = lv_timer_create([](lv_timer_t*) { uiRefresh(); }, 500, nullptr);
+  if (!refreshTimer) refreshTimer = lv_timer_create([](lv_timer_t*) { uiRefresh(); }, 250, nullptr);
   // One home screen: Wi-Fi first on a new panel, then brands -> printers -> open.
   bootStep(13);
   if (wifiState() != WifiState::Connected && wifiSavedList().empty()) launcherWifiFirst();

@@ -40,10 +40,17 @@ void addFan(lv_obj_t* parent, const char* name, const char* hint, Fan f) {
   lv_obj_align(v, LV_ALIGN_RIGHT_MID, 0, 0);
   fans.push_back({f, s, v, sp});
   onEvent(s, LV_EVENT_VALUE_CHANGED, [v, s](lv_event_t*) { lv_label_set_text_fmt(v, "%d%%", (int)lv_slider_get_value(s)); });
-  onEvent(s, LV_EVENT_RELEASED, [f, s](lv_event_t*) {
+  onEvent(s, LV_EVENT_RELEASED, [f, s, sp](lv_event_t*) {
+    int pct = (int)lv_slider_get_value(s);
     char t[32];
-    snprintf(t, sizeof t, "Fan set to %d%%", (int)lv_slider_get_value(s));
-    send(activePrinter().cmd().fan(f, lv_slider_get_value(s)), t);
+    snprintf(t, sizeof t, "Fan set to %d%%", pct);
+    if (send(activePrinter().cmd().fan(f, pct), t)) {
+      PrinterState& mut = activePrinter().state();
+      if (f == Fan::Part) mut.fanPartPct = pct;
+      else if (f == Fan::Aux) mut.fanAuxPct = pct;
+      else mut.fanChamberPct = pct;
+      fanSpinnerSet(sp, pct);
+    }
   });
 }
 
@@ -56,7 +63,11 @@ lv_obj_t* addSwitch(lv_obj_t* parent, const char* name, const char* node) {
   lv_obj_align(sw, LV_ALIGN_RIGHT_MID, 0, 0);
   onEvent(sw, LV_EVENT_VALUE_CHANGED, [sw, node](lv_event_t*) {
     bool on = lv_obj_has_state(sw, LV_STATE_CHECKED);
-    send(activePrinter().cmd().light(on, node), on ? "Light on" : "Light off");
+    if (send(activePrinter().cmd().light(on, node), on ? "Light on" : "Light off")) {
+      PrinterState& mut = activePrinter().state();
+      if (!strcmp(node, "work_light")) mut.workLight = on ? 1 : 0;
+      else mut.chamberLight = on ? 1 : 0;
+    }
   });
   return sw;
 }
