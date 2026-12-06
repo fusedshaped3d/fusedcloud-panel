@@ -5,6 +5,8 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <esp_random.h>
+#include <fcntl.h>
+#include <lwip/sockets.h>
 
 #include <cstring>
 #include <ctime>
@@ -101,9 +103,71 @@ std::vector<Found> browse(uint32_t timeoutMs) {
     f.id = MDNS.txt(i, "id").c_str();
     f.name = MDNS.txt(i, "n").c_str();
     f.dport = MDNS.txt(i, "d").toInt();
-    if (!f.id.empty() && f.dport > 0) v.push_back(f);
+    if (f.dport <= 0) f.dport = 7131;
+    if (!f.host.empty() && f.host != "0.0.0.0") v.push_back(f);
   }
   (void)timeoutMs;
+  return v;
+}
+
+// Fallback when Wi-Fi routers block mDNS multicast: fast non-blocking scan of port 7131 on the local /24 subnet.
+std::vector<Found> scanSubnet7131(volatile bool* cancel = nullptr) {
+  std::vector<Found> v;
+  if (WiFi.status() != WL_CONNECTED) return v;
+  IPAddress me = WiFi.localIP();
+  if (me[0] == 0) return v;
+  constexpr int kBatch = 16;
+  for (int base = 1; base <= 254 && !(cancel && *cancel); base += kBatch) {
+    int fds[kBatch];
+    int ips[kBatch];
+    int cnt = 0;
+    for (int j = 0; j < kBatch && base + j <= 254; j++) {
+      int hostByte = base + j;
+      if (hostByte == me[3]) continue;
+      int fd = lwip_socket(AF_INET, SOCK_STREAM, 0);
+      if (fd < 0) continue;
+      int fl = lwip_fcntl(fd, F_GETFL, 0);
+      lwip_fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+      sockaddr_in sa = {};
+      sa.sin_family = AF_INET;
+      sa.sin_port = htons(7131);
+      sa.sin_addr.s_addr = htonl(((uint32_t)me[0] << 24) | ((uint32_t)me[1] << 16) | ((uint32_t)me[2] << 8) | hostByte);
+      int rc = lwip_connect(fd, (sockaddr*)&sa, sizeof(sa));
+      if (rc == 0 || errno == EINPROGRESS) {
+        fds[cnt] = fd;
+        ips[cnt] = hostByte;
+        cnt++;
+      } else {
+        lwip_close(fd);
+      }
+    }
+    if (!cnt) continue;
+    fd_set wfds;
+    FD_ZERO(&wfds);
+    int maxfd = -1;
+    for (int k = 0; k < cnt; k++) {
+      FD_SET(fds[k], &wfds);
+      if (fds[k] > maxfd) maxfd = fds[k];
+    }
+    timeval tv = {0, 140000};   // 140 ms per batch of 16 -> ~2.2 s for whole /24
+    if (lwip_select(maxfd + 1, nullptr, &wfds, nullptr, &tv) > 0) {
+      for (int k = 0; k < cnt; k++) {
+        if (!FD_ISSET(fds[k], &wfds)) continue;
+        int err = 0;
+        socklen_t el = sizeof(err);
+        if (lwip_getsockopt(fds[k], SOL_SOCKET, SO_ERROR, &err, &el) == 0 && err == 0) {
+          char ipStr[20];
+          snprintf(ipStr, sizeof ipStr, "%u.%u.%u.%u", me[0], me[1], me[2], ips[k]);
+          std::string out;
+          if (httpRaw(std::string("http://") + ipStr + ":7131/display/info", "GET", "", out, 1500, {}) == 200) {
+            JsonDocument d;
+            if (!deserializeJson(d, out)) v.push_back({d["id"] | "", d["name"] | "", ipStr, 7131});
+          }
+        }
+      }
+    }
+    for (int k = 0; k < cnt; k++) lwip_close(fds[k]);
+  }
   return v;
 }
 }  // namespace
@@ -162,6 +226,12 @@ bool fusedFind(const std::string& id, std::string& host, int& dport, uint32_t ti
       dport = f.dport;
       return true;
     }
+  for (const Found& f : scanSubnet7131())
+    if (f.id == id) {
+      host = f.host;
+      dport = f.dport;
+      return true;
+    }
   return false;
 }
 
@@ -206,6 +276,10 @@ void pairTask(void*) {
   }
   for (int round = 0; round < 2 && cands.empty() && !pCancel; round++)
     for (const Found& f : browse(2500)) cands.push_back(f);
+  if (cands.empty() && !pCancel) {
+    setP(PairStep::Searching, "Scanning local Wi-Fi for Fused OS (port 7131)...");
+    cands = scanSubnet7131(&pCancel);
+  }
   Serial.printf("[pair] mDNS found %u Fused OS printer(s)\n", (unsigned)cands.size());
   {
     std::lock_guard<std::mutex> l(pmu);

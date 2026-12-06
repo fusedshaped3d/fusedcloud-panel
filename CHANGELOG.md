@@ -2,6 +2,9 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.8
+- Fused OS pairing & IP-change recovery: added a fast non-blocking `/24` subnet scan fallback on port `7131` (`scanSubnet7131`) when mDNS multicast is blocked or slow on the router, and defaulted missing mDNS `d` TXT port to `7131`.
+
 ## 0.16.7
 - Prepare > Files: reset directory and re-fetch file listing when switching between printers (fixes `asked` flag staying `true` across printer switches).
 - Machine > Fans & Lights: update local fan speed and light state optimistically on touch so sliders/switches respond instantly without snapping back while waiting for the next printer report.
