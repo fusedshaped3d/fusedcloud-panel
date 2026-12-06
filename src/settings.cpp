@@ -34,6 +34,11 @@ void settingsLoad() {
   gSettings.theme = prefs.getUChar("theme", 0);
   gSettings.accent = prefs.getUChar("accent", 0);
   gSettings.motion = prefs.getBool("mot2", false);   // off by default: fades / moving art cost frame time
+  gSettings.relayOn = prefs.getBool("relay_on", false);
+  gSettings.relayHost = prefs.getString("relay_h", "");
+  gSettings.relayPort = prefs.getUShort("relay_p", 8883);
+  gSettings.relayUser = prefs.getString("relay_u", "");
+  gSettings.relayPass = prefs.getString("relay_pw", "");
   prefs.end();
 }
 
@@ -57,6 +62,11 @@ void settingsSave() {
   prefs.putUChar("theme", gSettings.theme);
   prefs.putUChar("accent", gSettings.accent);
   prefs.putBool("mot2", gSettings.motion);
+  prefs.putBool("relay_on", gSettings.relayOn);
+  prefs.putString("relay_h", gSettings.relayHost);
+  prefs.putUShort("relay_p", gSettings.relayPort);
+  prefs.putString("relay_u", gSettings.relayUser);
+  prefs.putString("relay_pw", gSettings.relayPass);
   prefs.end();
 }
 

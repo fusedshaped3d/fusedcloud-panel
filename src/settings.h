@@ -21,6 +21,13 @@ struct PanelSettings {
   uint8_t accent = 0;           // ui::kAccents index (Blue, Bambu green, Orange, Purple, Teal, Pink)
   bool motion = false;           // animations (off = calmer, less CPU)
 
+  // Independent FusedCloud Relay (outbound TLS MQTT: HiveMQ / EMQX / self-hosted)
+  bool relayOn = false;
+  String relayHost;
+  uint16_t relayPort = 8883;
+  String relayUser;
+  String relayPass;
+
   bool complete() const { return host.length() && serial.length() && accessCode.length() == 8; }
 };
 

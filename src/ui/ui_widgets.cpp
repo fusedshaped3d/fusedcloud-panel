@@ -30,6 +30,7 @@ void pulseExec(void* var, int32_t v) {
 }  // namespace
 
 void pulse(lv_obj_t* obj, bool on, int periodMs) {
+  if (on && !motionOn()) on = false;   // calm mode: no infinite opacity-layer animations
   bool running = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1);
   if (on == running) return;
   if (on) {

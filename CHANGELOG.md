@@ -2,6 +2,11 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.0
+- Independent FusedCloud Relay: outbound TLS MQTT client on the ESP32-S3 panel (`gear > Cloud Relay`) for remote monitoring and control of LAN-only Bambu Lab and Klipper/Fused OS printers without FusedOS or a PC.
+- Added `cloud-relay/` Docker/Mosquitto and HiveMQ Cloud Serverless deployment guide.
+- Deep optimization: `pulse()` now respects `motionOn()` (no infinite opacity-layer animations when Animations are off) and SD event log reads are capped at 8 KB.
+
 ## 0.15.0
 - Arduino-ESP32 3.1.3 (ESP-IDF 5) with RGB panel bounce buffers: steady picture with no blinking or color flickering during touch, Wi-Fi, or printer connections (40 fps refresh for CPU/PSRAM headroom).
 - Fused OS & Klipper (HelixScreen-style UI) re-enabled (`BAMBU_ONLY=0`) alongside Bambu Lab.

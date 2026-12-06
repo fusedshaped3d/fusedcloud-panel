@@ -7,6 +7,7 @@
 #include "platform.h"
 #include "thumbnail.h"
 #include "file_service.h"
+#include "net/cloud_relay.h"
 #include "printers.h"
 #include "settings.h"
 #include "ui.h"
@@ -265,6 +266,7 @@ void setup() {
   stage(5);
   timeSyncBegin(settings().tzOffsetMin);   // SNTP syncs whenever Wi-Fi comes up
   otaBegin();
+  cloudRelayBegin();
   stage(6);
   printers().begin();
   stage(7);
@@ -292,6 +294,7 @@ void loop() {
   printers().loop();
   wifiLoop();
   otaLoop();
+  cloudRelayLoop();
   discoveryLoop();
   if (printers().hasAny()) thumbnailLoop(activePrinter().state().file);
   beepLoop();

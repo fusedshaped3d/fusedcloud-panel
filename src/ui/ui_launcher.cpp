@@ -16,6 +16,7 @@
 #include "../display_touch.h"
 #include "../printers.h"
 #include "../settings.h"
+#include "net/cloud_relay.h"
 #include "ui_internal.h"
 #include "../core/fused_pair.h"
 
@@ -29,7 +30,7 @@ extern int gNewPrinterKind;
 void fusedPairDialog();
 namespace {
 std::string fpairNorm(const std::string& s) { return fpair::normCode(s); }
-enum View { vBrands, vMachines, vWifi, vPanel, vUpdates, vSleep, vStorage };
+enum View { vBrands, vMachines, vWifi, vPanel, vUpdates, vSleep, vStorage, vRelay };
 
 struct Card {
   int printer;
@@ -133,6 +134,7 @@ void buildTop() {
                       : Lc.view == vUpdates ? "Updates"
                       : Lc.view == vSleep   ? "Sleep & screen"
                       : Lc.view == vStorage ? "SD card"
+                      : Lc.view == vRelay   ? "Cloud Relay"
                                             : "My printers";
   if (Lc.view == vBrands || (Lc.view == vWifi && Lc.firstRun) || (BAMBU_ONLY && Lc.view == vMachines)) {
     lv_obj_align(label(top, (std::string(LV_SYMBOL_HOME "  ") + title).c_str(), &lv_font_montserrat_20, cText()), LV_ALIGN_LEFT_MID, 0, 0);
@@ -141,7 +143,7 @@ void buildTop() {
                             &lv_font_montserrat_20);
     lv_obj_set_style_pad_hor(back, 16, 0);
     lv_obj_align(back, LV_ALIGN_LEFT_MID, -4, 0);
-    onClick(back, [] { show(Lc.view == vUpdates || Lc.view == vSleep || Lc.view == vStorage || (Lc.view == vWifi && Lc.prev == vPanel) ? vPanel : vBrands); });
+    onClick(back, [] { show(Lc.view == vUpdates || Lc.view == vSleep || Lc.view == vStorage || Lc.view == vRelay || (Lc.view == vWifi && Lc.prev == vPanel) ? vPanel : vBrands); });
   }
 
   if (!(Lc.view == vWifi && Lc.firstRun)) {
@@ -673,6 +675,10 @@ void buildPanel() {
     goToPanel(Page::Farm);
   });
   {
+    std::string rs = settings().relayOn ? cloudRelayStatusText() : "Off (tap to configure)";
+    tile(g, LV_SYMBOL_UPLOAD, "Cloud Relay", rs.c_str(), [] { show(vRelay); });
+  }
+  {
     SdInfo sd = sdInfo();
     char b[64];
     if (sd.ready) snprintf(b, sizeof b, "%.1f GB, %d%% used", sd.total / 1e9, sd.total ? (int)(sd.used * 100 / sd.total) : 0);
@@ -1061,7 +1067,7 @@ void buildStorage() {
   });
   label(c, "Event history  (/fusedcloud/events.log)", &lv_font_montserrat_14, cMuted());
   std::string log;
-  sdRead("/fusedcloud/events.log", log, 64 * 1024);
+  sdRead("/fusedcloud/events.log", log, 8 * 1024);
   std::string tail;
   int lines = 0;
   for (size_t i = log.size(); i > 0 && lines < 8; i--)
@@ -1070,6 +1076,76 @@ void buildStorage() {
   lv_obj_t* lg = label(c, tail.empty() ? "Nothing yet." : tail.c_str(), &lv_font_montserrat_14, cText());
   lv_obj_set_width(lg, 740);
   lv_label_set_long_mode(lg, LV_LABEL_LONG_WRAP);
+}
+
+void buildRelay() {
+  lv_obj_t* c = card(Lc.body, 784, 480 - kTop - 16);
+  lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_style_pad_gap(c, 8, 0);
+
+  lv_obj_t* topRow = box(c, 748, 40);
+  lv_obj_t* st = label(topRow, ("Panel ID: " + panelDisplayId() + "   •   Status: " + cloudRelayStatusText()).c_str(),
+                       &lv_font_montserrat_16, cloudRelayStatus() == RelayStatus::Online ? cGreen() : cText());
+  lv_obj_align(st, LV_ALIGN_LEFT_MID, 0, 0);
+  lv_obj_t* sw = lv_switch_create(topRow);
+  if (settings().relayOn) lv_obj_add_state(sw, LV_STATE_CHECKED);
+  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, 0, 0);
+
+  lv_obj_t* form = box(c, 748, 220);
+  auto mkField = [&](const char* lbl, const char* val, const char* ph, int x, int y, int w, bool pwd = false) {
+    lv_obj_align(label(form, lbl, &lv_font_montserrat_14, cMuted()), LV_ALIGN_TOP_LEFT, x, y);
+    lv_obj_t* ta = lv_textarea_create(form);
+    lv_textarea_set_one_line(ta, true);
+    lv_textarea_set_text(ta, val);
+    lv_textarea_set_placeholder_text(ta, ph);
+    if (pwd) lv_textarea_set_password_mode(ta, true);
+    lv_obj_set_size(ta, w, 42);
+    lv_obj_align(ta, LV_ALIGN_TOP_LEFT, x, y + 20);
+    lv_obj_set_style_bg_color(ta, cCard2(), 0);
+    lv_obj_set_style_border_width(ta, 0, 0);
+    return ta;
+  };
+  lv_obj_t* fHost = mkField("TLS MQTT Broker (HiveMQ / EMQX / Oracle VPS)", settings().relayHost.c_str(), "e.g. xxx.s1.eu.hivemq.cloud", 0, 0, 520);
+  lv_obj_t* fPort = mkField("Port", String(settings().relayPort ? settings().relayPort : 8883).c_str(), "8883", 536, 0, 212);
+  lv_obj_t* fUser = mkField("Username", settings().relayUser.c_str(), "broker user", 0, 72, 366);
+  lv_obj_t* fPass = mkField("Password / Token", settings().relayPass.c_str(), "broker password", 382, 72, 366, true);
+
+  lv_obj_t* save = button(form, LV_SYMBOL_OK "  Save & Connect", cGreen(), 220, 44);
+  lv_obj_align(save, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+  lv_obj_t* hint = label(form, "Topic: fusedcloud/<Panel ID>/state  &  /cmd", &lv_font_montserrat_14, cMuted());
+  lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, 0, -12);
+
+  lv_obj_t* kb = keyboard(Lc.root);
+  lv_obj_set_size(kb, 800, 200);
+  lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+  setVisible(kb, false);
+  auto bindKb = [kb](lv_obj_t* ta) {
+    onEvent(ta, LV_EVENT_FOCUSED, [kb, ta](lv_event_t*) {
+      lv_keyboard_set_textarea(kb, ta);
+      setVisible(kb, true);
+    });
+  };
+  bindKb(fHost);
+  bindKb(fPort);
+  bindKb(fUser);
+  bindKb(fPass);
+  onEvent(kb, LV_EVENT_READY, [kb](lv_event_t*) { setVisible(kb, false); });
+  onEvent(kb, LV_EVENT_CANCEL, [kb](lv_event_t*) { setVisible(kb, false); });
+
+  onClick(save, [sw, fHost, fPort, fUser, fPass, kb] {
+    setVisible(kb, false);
+    settings().relayOn = lv_obj_has_state(sw, LV_STATE_CHECKED);
+    settings().relayHost = lv_textarea_get_text(fHost);
+    settings().relayHost.trim();
+    int p = atoi(lv_textarea_get_text(fPort));
+    settings().relayPort = p > 0 && p <= 65535 ? (uint16_t)p : 8883;
+    settings().relayUser = lv_textarea_get_text(fUser);
+    settings().relayPass = lv_textarea_get_text(fPass);
+    settingsSave();
+    cloudRelayReconnect();
+    toast(settings().relayOn ? "Cloud Relay saved & connecting" : "Cloud Relay disabled", cGreen());
+    show(vRelay);
+  });
 }
 
 void showNow(View v) {
@@ -1101,6 +1177,7 @@ void showNow(View v) {
     case vUpdates: buildUpdates(); break;
     case vSleep: buildSleep(); break;
     case vStorage: buildStorage(); break;
+    case vRelay: buildRelay(); break;
   }
   refreshTop();
   Lc.sig = 0;
