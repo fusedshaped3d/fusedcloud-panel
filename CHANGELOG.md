@@ -2,6 +2,9 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.2
+- Fix Fused OS access-code pairing freeze/reboot: added a mutex around ESPmDNS calls (`mdnsResolve` / `browse`) to prevent concurrent task races and increased `pairTask` stack from 10 KB to 16 KB.
+
 ## 0.16.1
 - Fix Safe Mode boot crash and 20-line vertical screen repetition on Waveshare 7" (`v0.15.0`): disabled `bounce_buffer_size_px` (`0`) and set default pixel clock to `12 MHz` with 33 fps LVGL refresh so the LCD DMA never underruns or starves internal RAM.
 

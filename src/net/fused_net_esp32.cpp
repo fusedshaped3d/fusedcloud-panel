@@ -17,6 +17,7 @@
 #include "fused_net.h"
 
 namespace {
+std::mutex mdnsMu;
 bool mdnsUp = false;
 void mdnsBegin() {
   if (!mdnsUp) mdnsUp = MDNS.begin(("touch-panel-" + panelDisplayId().substr(8)).c_str());
@@ -26,6 +27,7 @@ void mdnsBegin() {
 
 bool mdnsResolve(const std::string& hostname, std::string& ip, uint32_t timeoutMs) {
   if (hostname.empty()) return false;
+  std::lock_guard<std::mutex> l(mdnsMu);
   mdnsBegin();
   if (!mdnsUp) return false;
   std::string h = hostname;
@@ -84,8 +86,10 @@ struct Found {
   int dport;
 };
 std::vector<Found> browse(uint32_t timeoutMs) {
+  std::lock_guard<std::mutex> l(mdnsMu);
   mdnsBegin();
   std::vector<Found> v;
+  if (!mdnsUp) return v;
   int n = MDNS.queryService("fused", "tcp");
   for (int i = 0; i < n; i++) {
     Found f;
@@ -284,7 +288,7 @@ void fusedPairBegin(const std::string& code, const std::string& hint) {
   pHint = hint;
   pCancel = false;
   pBusy = true;
-  xTaskCreate(pairTask, "fpair", 10240, nullptr, 1, nullptr);
+  xTaskCreatePinnedToCore(pairTask, "fpair", 16384, nullptr, 1, nullptr, 0);
 }
 
 PairProgress fusedPairPoll() {
