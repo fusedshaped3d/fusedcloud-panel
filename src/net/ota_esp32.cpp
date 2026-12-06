@@ -52,11 +52,13 @@ bool newer(const std::string& a, const std::string& b) {
 
 bool begin(HTTPClient& http, WiFiClient& plain, WiFiClientSecure& tls, const std::string& url) {
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  http.setConnectTimeout(8000);
   http.setTimeout(15000);
   if (url.rfind("https://", 0) == 0) {
     // The firmware's integrity comes from the SHA-256 in the manifest; host the
     // manifest somewhere you control.
     tls.setInsecure();
+    tls.setHandshakeTimeout(10);
     return http.begin(tls, url.c_str());
   }
   return http.begin(plain, url.c_str());
@@ -237,7 +239,7 @@ void otaCheck() {
   if (busy) return;
   busy = true;
   setInfo(OtaState::Checking, 0, "");
-  xTaskCreate(checkTask, "ota_check", 8192, nullptr, 1, nullptr);
+  xTaskCreate(checkTask, "ota_check", 12288, nullptr, 1, nullptr);
 }
 
 void otaInstall() {

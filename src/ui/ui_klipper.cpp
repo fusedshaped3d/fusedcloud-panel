@@ -318,8 +318,8 @@ void calCollapse(bool on) {
   setVisible(C.card, !on);
   if (on && !C.mini) {   // pill in the top bar: tap to open the card again
     C.mini = lv_obj_create(K.root);
-    lv_obj_set_size(C.mini, 210, 34);
-    lv_obj_align(C.mini, LV_ALIGN_TOP_LEFT, 236, 9);
+    lv_obj_set_size(C.mini, 184, 34);
+    lv_obj_align(C.mini, LV_ALIGN_TOP_LEFT, 228, 9);
     lv_obj_set_style_radius(C.mini, 17, 0);
     lv_obj_set_style_bg_color(C.mini, lv_color_hex(0x3a2410), 0);
     lv_obj_set_style_border_color(C.mini, lv_color_hex(0xFF7A18), 0);
@@ -329,7 +329,7 @@ void calCollapse(bool on) {
     lv_obj_remove_flag(C.mini, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(C.mini, LV_OBJ_FLAG_CLICKABLE);
     C.miniLbl = label(C.mini, "", &lv_font_montserrat_14, lv_color_hex(0xFFB347));
-    lv_obj_set_width(C.miniLbl, 190);
+    lv_obj_set_width(C.miniLbl, 164);
     lv_label_set_long_mode(C.miniLbl, LV_LABEL_LONG_DOT);
     lv_obj_add_flag(C.miniLbl, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_center(C.miniLbl);
@@ -1566,21 +1566,58 @@ void buildConsole(lv_obj_t* p) {
   });
   lv_obj_align(sb, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
   onEvent(ta, LV_EVENT_FOCUSED, [ta](lv_event_t*) {
-    lv_obj_t* kbw = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(kbw, 800, 280);
+    lv_obj_t* scrim = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(scrim, 800, 480);
+    lv_obj_set_style_bg_color(scrim, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(scrim, LV_OPA_40, 0);
+    lv_obj_set_style_border_width(scrim, 0, 0);
+    lv_obj_set_style_radius(scrim, 0, 0);
+    lv_obj_set_style_pad_all(scrim, 0, 0);
+    lv_obj_remove_flag(scrim, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(scrim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t* kbw = lv_obj_create(scrim);
+    lv_obj_set_size(kbw, 800, 260);
     lv_obj_align(kbw, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_style_pad_all(kbw, 0, 0);
+    lv_obj_set_style_bg_color(kbw, cCard(), 0);
+    lv_obj_set_style_pad_all(kbw, 6, 0);
     lv_obj_set_style_border_width(kbw, 0, 0);
-    lv_obj_t* kb = keyboard(kbw);
-    lv_obj_set_size(kb, 800, 280);
-    lv_keyboard_set_textarea(kb, ta);
-    onEvent(kb, LV_EVENT_READY, [kbw, ta](lv_event_t*) {
-      std::string g = lv_textarea_get_text(ta);
+    lv_obj_remove_flag(kbw, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* ta2 = lv_textarea_create(kbw);
+    lv_textarea_set_one_line(ta2, true);
+    lv_textarea_set_placeholder_text(ta2, "Type G-code ...");
+    lv_textarea_set_text(ta2, lv_textarea_get_text(ta));
+    lv_obj_set_size(ta2, 570, 44);
+    lv_obj_align(ta2, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_t* send2 = btn(kbw, LV_SYMBOL_RIGHT "  Send", cBlue(), 104, 44, [scrim, ta, ta2] {
+      std::string g = lv_textarea_get_text(ta2);
       if (!g.empty()) run(g);
       lv_textarea_set_text(ta, "");
-      lv_obj_delete_async(kbw);
+      lv_obj_delete_async(scrim);
     });
-    onEvent(kb, LV_EVENT_CANCEL, [kbw](lv_event_t*) { lv_obj_delete_async(kbw); });
+    lv_obj_align(send2, LV_ALIGN_TOP_RIGHT, -110, 0);
+    lv_obj_t* close2 = btn(kbw, "Close", cCard2(), 100, 44, [scrim, ta, ta2] {
+      lv_textarea_set_text(ta, lv_textarea_get_text(ta2));
+      lv_obj_delete_async(scrim);
+    });
+    lv_obj_align(close2, LV_ALIGN_TOP_RIGHT, 0, 0);
+    onClick(scrim, [scrim, ta, ta2] {
+      lv_textarea_set_text(ta, lv_textarea_get_text(ta2));
+      lv_obj_delete_async(scrim);
+    });
+    lv_obj_t* kb = keyboard(kbw);
+    lv_obj_set_size(kb, 788, 200);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(kb, ta2);
+    onEvent(kb, LV_EVENT_READY, [scrim, ta, ta2](lv_event_t*) {
+      std::string g = lv_textarea_get_text(ta2);
+      if (!g.empty()) run(g);
+      lv_textarea_set_text(ta, "");
+      lv_obj_delete_async(scrim);
+    });
+    onEvent(kb, LV_EVENT_CANCEL, [scrim, ta, ta2](lv_event_t*) {
+      lv_textarea_set_text(ta, lv_textarea_get_text(ta2));
+      lv_obj_delete_async(scrim);
+    });
   });
   fillConsole();
 }
@@ -2261,7 +2298,7 @@ void kmodeShow(int printerIndex, int page) {
   lv_obj_remove_flag(K.chipState, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_t* kl = label(top, printers().slot(printerIndex).link.state().klipper.fused ? "FUSED OS" : "KLIPPER",
                        &lv_font_montserrat_14, lv_color_hex(0xF97316));
-  lv_obj_align(kl, LV_ALIGN_CENTER, 70, 0);
+  lv_obj_align(kl, LV_ALIGN_RIGHT_MID, -276, 0);
   K.topTemps = label(top, "", &lv_font_montserrat_14, cText());
   lv_obj_align(K.topTemps, LV_ALIGN_RIGHT_MID, -168, 0);
   lv_obj_t* es = button(top, "STOP", cRed(), 76, 38, &lv_font_montserrat_14);

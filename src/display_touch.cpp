@@ -298,6 +298,8 @@ bool displayTouchBegin() {
   lv_indev_t* indev = lv_indev_create();
   lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
   lv_indev_set_read_cb(indev, touchCb);
+  lv_indev_set_scroll_limit(indev, 6);   // start scrolling with a shorter drag
+  lv_indev_set_scroll_throw(indev, 14);  // smoother momentum when flicking file lists
   // read the touch chip every 10 ms (default: once per 30 ms refresh) so taps and fast typing register
   if (lv_timer_t* rt = lv_indev_get_read_timer(indev)) lv_timer_set_period(rt, 10);
 

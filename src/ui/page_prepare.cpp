@@ -120,7 +120,7 @@ void buildTemp(lv_obj_t* sec) {
   }
   lv_obj_t* off = button(list, LV_SYMBOL_POWER "  Cool down", cCard2(), kContentW - 452, 52);
   static const char* stepMap[] = {"1°", "5°", "10°", "25°", ""};
-  lv_obj_t* sl = label(right, "Step for - / +   (tap a target to type it)", &lv_font_montserrat_14, cMuted());
+  lv_obj_t* sl = label(right, "Step for - / +  (tap target to type)", &lv_font_montserrat_14, cMuted());
   lv_obj_align(sl, LV_ALIGN_BOTTOM_LEFT, 0, -50);
   lv_obj_t* stepSeg = segmented(right, stepMap, kContentW - 452, 44);
   lv_obj_align(stepSeg, LV_ALIGN_BOTTOM_LEFT, 0, 0);

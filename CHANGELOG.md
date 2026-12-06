@@ -2,6 +2,9 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.4
+- UI polish: fixed `FUSED OS` badge overlapping the calibration pill in the Klipper top bar, added a visible G-code input bar above the Console keyboard, and fixed the clipped step hint in Prepare > Temperature.
+
 ## 0.16.3
 - Fix Bambu P1 FTPS (port 990) & Camera (port 6000) on Arduino-ESP32 3.x / mbedTLS 3.6: capped TLS to 1.2, handled `NEW_SESSION_TICKET`, moved camera's 4 KB read buffer off the stack, and bumped camera task stack to 14 KB.
 - Show Bambu filament brand names (`tray_sub_brands`, e.g. "Bambu PLA Basic") in AMS slots and Prepare > Filament.
