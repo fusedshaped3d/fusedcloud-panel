@@ -2,6 +2,9 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.9
+- Faster connect & keyboard response: 8 ms touch polling, 20 ms (50 fps) LVGL refresh, 500 ms initial Bambu connect delay, and single-round mDNS before subnet scan in Fused OS pairing.
+
 ## 0.16.8
 - Fused OS pairing & IP-change recovery: added a fast non-blocking `/24` subnet scan fallback on port `7131` (`scanSubnet7131`) when mDNS multicast is blocked or slow on the router, and defaulted missing mDNS `d` TXT port to `7131`.
 

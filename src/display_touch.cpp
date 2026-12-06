@@ -292,16 +292,16 @@ bool displayTouchBegin() {
   }
   lv_display_set_buffers(disp, buf1, buf2, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(disp, flushCb);
-  // 33 fps leaves PSRAM/DMA headroom so the RGB panel never tears or flickers during Wi-Fi/touch
-  if (lv_timer_t* rt = lv_display_get_refr_timer(disp)) lv_timer_set_period(rt, 30);
+  // 50 fps UI redraw with 12 MHz PCLK + internal-RAM draw buffers for snappy keyboard & touch response
+  if (lv_timer_t* rt = lv_display_get_refr_timer(disp)) lv_timer_set_period(rt, 20);
 
   lv_indev_t* indev = lv_indev_create();
   lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
   lv_indev_set_read_cb(indev, touchCb);
   lv_indev_set_scroll_limit(indev, 6);   // start scrolling with a shorter drag
   lv_indev_set_scroll_throw(indev, 14);  // smoother momentum when flicking file lists
-  // read the touch chip every 10 ms (default: once per 30 ms refresh) so taps and fast typing register
-  if (lv_timer_t* rt = lv_indev_get_read_timer(indev)) lv_timer_set_period(rt, 10);
+  // read the touch chip every 8 ms so rapid typing and taps register like a phone
+  if (lv_timer_t* rt = lv_indev_get_read_timer(indev)) lv_timer_set_period(rt, 8);
 
   lastTouchMs = millis();
   Serial.printf("[boot] display ready, free heap %u, PSRAM %u\n", (unsigned)ESP.getFreeHeap(),

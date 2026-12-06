@@ -419,7 +419,7 @@ void PrinterLink::begin(const String& host, const String& serial, const String& 
   impl_->mqtt.setSocketTimeout(5);
   impl_->mqtt.setCallback([this](char*, uint8_t* p, unsigned int n) { onMessage(p, n); });
   lastAttemptMs_ = 0;
-  retryDelayMs_ = 2000 + index * 700;  // stagger connections
+  retryDelayMs_ = 500 + index * 300;  // connect quickly on boot/add
 }
 
 void otaBeat();

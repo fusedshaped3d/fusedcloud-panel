@@ -274,8 +274,7 @@ void pairTask(void*) {
       vTaskDelete(nullptr);
     }
   }
-  for (int round = 0; round < 2 && cands.empty() && !pCancel; round++)
-    for (const Found& f : browse(2500)) cands.push_back(f);
+  for (const Found& f : browse(1500)) cands.push_back(f);
   if (cands.empty() && !pCancel) {
     setP(PairStep::Searching, "Scanning local Wi-Fi for Fused OS (port 7131)...");
     cands = scanSubnet7131(&pCancel);
