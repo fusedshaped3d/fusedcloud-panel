@@ -249,13 +249,19 @@ void rebuildIfNeeded() {
   }
   builtAny = any;
   builtProf = wantProf;
-  Page keep = current == Page::Count ? Page::Home : current;
-  buildAll(keep);
-  if (printers().hasAny()) {
-    const PrinterEntry& e = printers().active().cfg;
-    files().setMoonraker(e.isKlipper() ? (e.port ? e.port : 7125) : 0);
-    files().setPrinter(e.host, e.code);
-  }
+  static bool rebuildQueued = false;
+  if (rebuildQueued) return;
+  rebuildQueued = true;
+  lv_async_call([](void*) {
+    rebuildQueued = false;
+    Page keep = current == Page::Count ? Page::Home : current;
+    buildAll(keep);
+    if (printers().hasAny()) {
+      const PrinterEntry& e = printers().active().cfg;
+      files().setMoonraker(e.isKlipper() ? (e.port ? e.port : 7125) : 0);
+      files().setPrinter(e.host, e.code);
+    }
+  }, nullptr);
 }
 }  // namespace ui
 

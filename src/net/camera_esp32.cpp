@@ -54,13 +54,13 @@ void runPrinter() {
   setMsg("Waiting for the first picture...", false);
   BambuFrameReader r;
   std::vector<uint8_t> out;
-  uint8_t buf[4096];
+  std::vector<uint8_t> buf(4096);
   uint32_t lastData = millis();
   while (!stopReq) {
-    int n = t->read(buf, sizeof buf, 1000);
+    int n = t->read(buf.data(), buf.size(), 1000);
     if (n > 0) {
       lastData = millis();
-      if (r.feed(buf, (size_t)n, out)) publish(out);
+      if (r.feed(buf.data(), (size_t)n, out)) publish(out);
     } else if (n == 0) {
       setMsg("Printer closed the camera stream (wrong access code?).", false);
       break;
@@ -137,7 +137,7 @@ void cameraStart(CamSource src, const std::string& h, const std::string& c, cons
     status.message = "Starting...";
     frame.clear();
   }
-  xTaskCreatePinnedToCore(camLoop, "camera", 10 * 1024, nullptr, 1, &task, 0);
+  xTaskCreatePinnedToCore(camLoop, "camera", 14 * 1024, nullptr, 1, &task, 0);
 }
 
 void cameraStop() {

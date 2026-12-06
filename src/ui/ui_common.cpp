@@ -189,7 +189,11 @@ lv_obj_t* slotChip(lv_obj_t* parent, const AmsTray& t, int w, int h, bool active
   lv_obj_set_style_border_width(s, selected ? 3 : (t.present ? 0 : 2), 0);
   lv_obj_set_style_border_color(s, selected ? cBlue() : cCard2(), 0);
   lv_color_t ink = (t.present && lv_color_brightness(c) > 150) ? lv_color_hex(0x111111) : cText();
-  lv_obj_t* name = label(s, t.present ? t.type.c_str() : "Empty", &lv_font_montserrat_16, t.present ? ink : cMuted());
+  const std::string& disp = !t.subBrands.empty() ? t.subBrands : t.type;
+  lv_obj_t* name = label(s, t.present ? disp.c_str() : "Empty", &lv_font_montserrat_16, t.present ? ink : cMuted());
+  lv_obj_set_width(name, w - 12);
+  lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+  lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 2);
   if (t.present && t.remainPct >= 0) {
     lv_obj_t* r = label(s, "", &lv_font_montserrat_14, ink);

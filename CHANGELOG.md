@@ -2,6 +2,11 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.3
+- Fix Bambu P1 FTPS (port 990) & Camera (port 6000) on Arduino-ESP32 3.x / mbedTLS 3.6: capped TLS to 1.2, handled `NEW_SESSION_TICKET`, moved camera's 4 KB read buffer off the stack, and bumped camera task stack to 14 KB.
+- Show Bambu filament brand names (`tray_sub_brands`, e.g. "Bambu PLA Basic") in AMS slots and Prepare > Filament.
+- Fix theme-change crash by deferring `buildAll()` via `lv_async_call`.
+
 ## 0.16.2
 - Fix Fused OS access-code pairing freeze/reboot: added a mutex around ESPmDNS calls (`mdnsResolve` / `browse`) to prevent concurrent task races and increased `pairTask` stack from 10 KB to 16 KB.
 

@@ -404,7 +404,8 @@ void refreshFilament() {
   const AmsTray* t = nullptr;
   bool haveSel = selectedSlot(amsId, slot, target, t);
   if (haveSel && t->present) {
-    lv_label_set_text_fmt(filInfo, "%s:  %s", selectedName().c_str(), t->type.c_str());
+    const std::string& fname = !t->subBrands.empty() ? t->subBrands : t->type;
+    lv_label_set_text_fmt(filInfo, "%s:  %s", selectedName().c_str(), fname.c_str());
     std::string extra = t->remainPct >= 0 ? std::to_string(t->remainPct) + "% left" : "remaining unknown (no RFID tag)";
     extra += "  •  loads at " + std::to_string(defaultNozzleTemp(t->type)) + "°C";
     if (s.amsTrayNow == target) extra += s.isPrinting() ? "  •  printing from this spool now" : "  •  in the toolhead now";

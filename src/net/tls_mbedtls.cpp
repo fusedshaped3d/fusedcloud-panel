@@ -31,7 +31,12 @@ class MbedTls : public TlsTransport {
   bool tcpConnect(const std::string& host, uint16_t port, int timeoutMs) override {
     char p[8];
     snprintf(p, sizeof p, "%u", port);
-    if (mbedtls_net_connect(&net_, host.c_str(), p, MBEDTLS_NET_PROTO_TCP) != 0) return false;
+    int r = mbedtls_net_connect(&net_, host.c_str(), p, MBEDTLS_NET_PROTO_TCP);
+    if (r != 0) {
+      Serial.printf("[tls] tcpConnect %s:%u failed -0x%04x\n", host.c_str(), port, -r);
+      return false;
+    }
+    (void)timeoutMs;
     open_ = true;
     return true;
   }
@@ -41,6 +46,9 @@ class MbedTls : public TlsTransport {
     if (mbedtls_ssl_config_defaults(&conf_, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM,
                                     MBEDTLS_SSL_PRESET_DEFAULT) != 0)
       return false;
+#if defined(MBEDTLS_SSL_PROTO_TLS1_2) && defined(MBEDTLS_SSL_VERSION_TLS1_2)
+    mbedtls_ssl_conf_max_tls_version(&conf_, MBEDTLS_SSL_VERSION_TLS1_2);
+#endif
     mbedtls_ssl_conf_authmode(&conf_, MBEDTLS_SSL_VERIFY_NONE);  // printer uses a self-signed cert
     mbedtls_ssl_conf_rng(&conf_, mbedtls_ctr_drbg_random, &drbg_);
     mbedtls_ssl_conf_read_timeout(&conf_, timeoutMs);
@@ -53,7 +61,10 @@ class MbedTls : public TlsTransport {
     uint32_t start = millis();
     int r;
     while ((r = mbedtls_ssl_handshake(&ssl_)) != 0) {
-      if (r != MBEDTLS_ERR_SSL_WANT_READ && r != MBEDTLS_ERR_SSL_WANT_WRITE) return false;
+      if (r != MBEDTLS_ERR_SSL_WANT_READ && r != MBEDTLS_ERR_SSL_WANT_WRITE) {
+        Serial.printf("[tls] handshake failed -0x%04x\n", -r);
+        return false;
+      }
       if (millis() - start > (uint32_t)timeoutMs) return false;
     }
     if (!resumeFrom && mbedtls_ssl_get_session(&ssl_, &session_) == 0) haveSession_ = true;
@@ -74,10 +85,15 @@ class MbedTls : public TlsTransport {
 
   int read(uint8_t* buf, size_t len, int timeoutMs) override {
     mbedtls_ssl_conf_read_timeout(&conf_, timeoutMs);
-    int r = mbedtls_ssl_read(&ssl_, buf, len);
-    if (r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY || r == 0) return 0;
-    if (r < 0) return -1;
-    return r;
+    for (;;) {
+      int r = mbedtls_ssl_read(&ssl_, buf, len);
+#if defined(MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET)
+      if (r == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET) continue;
+#endif
+      if (r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY || r == 0) return 0;
+      if (r < 0) return -1;
+      return r;
+    }
   }
 
   void close() override {

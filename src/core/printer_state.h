@@ -15,7 +15,8 @@ struct AmsTray {
   int remainPct = -1; // -1 = unknown (non-RFID spool)
   float k = NAN;      // pressure advance (flow dynamics) currently used for this slot
   int caliIdx = -1;   // selected flow-dynamics profile, -1 = default
-  std::string infoIdx;  // tray_info_idx (filament profile id, e.g. GFA00)
+  std::string infoIdx;    // tray_info_idx (filament profile id, e.g. GFA00)
+  std::string subBrands;  // tray_sub_brands (e.g. "Bambu PLA Basic")
 };
 
 // One saved flow-dynamics (pressure advance) profile from extrusion_cali_get.

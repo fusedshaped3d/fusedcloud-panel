@@ -242,6 +242,7 @@ bool PrinterState::applyReport(const char* json, size_t len) {
         readStr(t["tray_color"], tray.color);
         readInt(t["remain"], tray.remainPct);
         readStr(t["tray_info_idx"], tray.infoIdx);
+        readStr(t["tray_sub_brands"], tray.subBrands);
         if (!t["k"].isNull()) tray.k = t["k"].is<const char*>() ? (float)atof(t["k"].as<const char*>()) : t["k"].as<float>();
         readInt(t["cali_idx"], tray.caliIdx);
       }
@@ -258,6 +259,7 @@ bool PrinterState::applyReport(const char* json, size_t len) {
     readStr(vt["tray_color"], external.color);
     readInt(vt["remain"], external.remainPct);
     readStr(vt["tray_info_idx"], external.infoIdx);
+    readStr(vt["tray_sub_brands"], external.subBrands);
     if (!vt["k"].isNull()) external.k = vt["k"].is<const char*>() ? (float)atof(vt["k"].as<const char*>()) : vt["k"].as<float>();
     readInt(vt["cali_idx"], external.caliIdx);
   }
