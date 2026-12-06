@@ -2,6 +2,9 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.1
+- Fix Safe Mode boot crash and 20-line vertical screen repetition on Waveshare 7" (`v0.15.0`): disabled `bounce_buffer_size_px` (`0`) and set default pixel clock to `12 MHz` with 33 fps LVGL refresh so the LCD DMA never underruns or starves internal RAM.
+
 ## 0.16.0
 - Independent FusedCloud Relay: outbound TLS MQTT client on the ESP32-S3 panel (`gear > Cloud Relay`) for remote monitoring and control of LAN-only Bambu Lab and Klipper/Fused OS printers without FusedOS or a PC.
 - Added `cloud-relay/` Docker/Mosquitto and HiveMQ Cloud Serverless deployment guide.

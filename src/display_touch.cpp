@@ -10,13 +10,9 @@
 #include "board_pins.h"
 
 namespace {
-// 16 MHz is the panel spec, but with the frame buffer in PSRAM (Arduino-ESP32 2.x has no bounce buffers)
-// the LCD runs short of data and the picture shakes. 14 MHz (~34 Hz refresh) leaves headroom.
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-constexpr int kDefaultPclkMhz = PCLK_HZ / 1000000;   // bounce buffers feed the LCD: full speed is steady
-#else
-constexpr int kDefaultPclkMhz = PCLK_HZ / 1000000 > 12 ? 12 : PCLK_HZ / 1000000;   // most headroom without bounce buffers
-#endif
+// 12 MHz (~30 Hz refresh) leaves generous PSRAM/DMA headroom on ESP32-S3 RGB panels
+// without bounce-buffer ISR underruns.
+constexpr int kDefaultPclkMhz = PCLK_HZ / 1000000 > 12 ? 12 : PCLK_HZ / 1000000;
 
 // Created in displayTouchBegin() with the pixel clock chosen in Settings (Sleep & screen > Screen clock).
 Arduino_ESP32RGBPanel* rgbpanel = nullptr;
@@ -223,7 +219,7 @@ bool displayTouchBegin() {
     p.begin("panel", true);
     pclkMhz = p.getUChar("pclk", 0);
     p.end();
-    if (pclkMhz < 8 || pclkMhz > 20) pclkMhz = kDefaultPclkMhz;
+    if (pclkMhz < 8 || pclkMhz > 14) pclkMhz = kDefaultPclkMhz;
   }
   Serial.printf("[display] pixel clock %d MHz\n", pclkMhz);
   rgbpanel = new Arduino_ESP32RGBPanel(
@@ -234,7 +230,7 @@ bool displayTouchBegin() {
       0 /* hsync_polarity */, HSYNC_FRONT, HSYNC_PULSE, HSYNC_BACK,
       0 /* vsync_polarity */, VSYNC_FRONT, VSYNC_PULSE, VSYNC_BACK,
       1 /* pclk_active_neg */, pclkMhz * 1000000, false /* useBigEndian */, 0 /* de_idle_high */,
-      0 /* pclk_idle_high */, SCREEN_W * 10 /* bounce buffer: 10 lines in internal RAM feed the LCD */);
+      0 /* pclk_idle_high */, 0 /* bounce_buffer_size_px: 0 avoids ISR underrun / 20-line repeat on Waveshare 7" */);
   gfx = new Arduino_RGB_Display(SCREEN_W, SCREEN_H, rgbpanel, 0, true);
   if (!gfx->begin()) {
     Serial.println("[display] RGB panel init failed");
@@ -296,10 +292,8 @@ bool displayTouchBegin() {
   }
   lv_display_set_buffers(disp, buf1, buf2, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(disp, flushCb);
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-  // bounce buffers keep the LCD fed; 40 fps leaves PSRAM/CPU headroom for Wi-Fi and TLS
-  if (lv_timer_t* rt = lv_display_get_refr_timer(disp)) lv_timer_set_period(rt, 25);
-#endif
+  // 33 fps leaves PSRAM/DMA headroom so the RGB panel never tears or flickers during Wi-Fi/touch
+  if (lv_timer_t* rt = lv_display_get_refr_timer(disp)) lv_timer_set_period(rt, 30);
 
   lv_indev_t* indev = lv_indev_create();
   lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
