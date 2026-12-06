@@ -92,9 +92,8 @@ void refreshOffline() {
                                  "toggled) and that LAN Only + Developer Mode are on.");
       break;
     default:
-      lv_label_set_text(offTitle, "Connecting to printer...");
-      lv_label_set_text(offHint, "Make sure the printer is on, on the same network, and in LAN Only + "
-                                 "Developer Mode. Check the IP in Settings.");
+      lv_label_set_text(offTitle, "Printer powered off / offline");
+      lv_label_set_text(offHint, "Reconnecting automatically when the printer turns on (LAN Only + Developer Mode).");
   }
 }
 

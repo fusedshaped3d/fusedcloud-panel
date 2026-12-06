@@ -16,6 +16,7 @@ class TlsTransport {
   virtual int write(const uint8_t* data, size_t len) = 0;                 // bytes written or -1
   virtual int read(uint8_t* buf, size_t len, int timeoutMs) = 0;          // >0 bytes, 0 closed, -1 error/timeout
   virtual void close() = 0;
+  virtual std::string lastError() const { return ""; }
 };
 
 std::unique_ptr<TlsTransport> makeTlsTransport();

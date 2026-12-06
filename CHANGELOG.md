@@ -2,6 +2,10 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.10
+- Bambu FTPS (port 990) & Camera (port 6000): replaced blocking `mbedtls_net_connect` with non-blocking `lwip_socket` + `select()` + `mbedtls_ssl_set_hostname` (matching `WiFiClientSecure`) and surfaced exact TCP/TLS error details.
+- Auto-reconnect after printer power-off/on: SSDP discovery now updates saved Bambu printer IPs automatically if the IP changed, capped reconnect backoff at 10 s, and updated offline text to "Printer powered off / offline".
+
 ## 0.16.9
 - Faster connect & keyboard response: 8 ms touch polling, 20 ms (50 fps) LVGL refresh, 500 ms initial Bambu connect delay, and single-round mDNS before subnet scan in Fused OS pairing.
 

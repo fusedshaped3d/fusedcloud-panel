@@ -486,7 +486,7 @@ void PrinterLink::connect() {
              : rc == -2 ? "Cannot reach " + std::string(host_.c_str()) + ":8883. Check the IP, LAN-only mode and that it is on the same Wi-Fi."
              : rc == -4 ? "The printer did not answer in time."
                         : "Connection failed (" + std::to_string(rc) + ").";
-    retryDelayMs_ = min<uint32_t>(retryDelayMs_ * 2, 60000);
+    retryDelayMs_ = min<uint32_t>(retryDelayMs_ * 2, 10000);
   }
 }
 

@@ -151,6 +151,17 @@ bool Printers::isAdded(const std::string& serial) const {
 void Printers::onDiscoveryPacket(const std::string& packet, uint32_t now) {
   DiscoveredPrinter d;
   if (!parseBambuNotify(packet, d)) return;
+  for (int i = 0; i < count_; i++) {
+    if (!slots_[i].cfg.isKlipper() && slots_[i].cfg.serial == d.serial &&
+        !d.ip.empty() && slots_[i].cfg.host != d.ip && slots_[i].link.status() != LinkStatus::Online) {
+      slots_[i].cfg.host = d.ip;
+      slots_[i].link.begin(slots_[i].cfg.host.c_str(), slots_[i].cfg.serial.c_str(),
+                           slots_[i].cfg.code.c_str(), i, slots_[i].cfg.kind, slots_[i].cfg.port);
+      slots_[i].link.setLogging(i == active_);
+      save();
+      break;
+    }
+  }
   for (SeenPrinter& s : seen_)
     if (s.info.serial == d.serial) {
       s.info = d;

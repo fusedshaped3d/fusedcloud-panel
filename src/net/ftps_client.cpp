@@ -53,8 +53,9 @@ bool FtpsClient::connect(const std::string& host, const std::string& code, uint1
   buf_.clear();
   ctrl_ = makeTlsTransport();
   if (!ctrl_->tcpConnect(host, port, 8000) || !ctrl_->handshake(nullptr, 8000)) {
+    std::string why = ctrl_->lastError();
     ctrl_.reset();
-    return fail("cannot reach the printer storage (port 990)");
+    return fail(why.empty() ? "cannot reach the printer storage (port 990)" : "port 990: " + why);
   }
   int c;
   std::string t;
