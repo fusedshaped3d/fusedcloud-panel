@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "board_pins.h"
 #include "platform.h"
 #include "settings.h"
 #include "ui.h"
@@ -28,6 +29,13 @@ void buildDisplay(lv_obj_t* sec) {
   lv_obj_t* c = card(sec, kContentW, kContentH - 60);
 
   label(c, "Brightness", &lv_font_montserrat_16, cText());
+#if HAS_CH422G
+  briSlider = nullptr;
+  briValue = label(c, "On  (Waveshare 7\" backlight hardware is On/Off only - no PWM dimming)", &lv_font_montserrat_14, cMuted());
+  lv_obj_set_width(briValue, kContentW - 40);
+  lv_label_set_long_mode(briValue, LV_LABEL_LONG_WRAP);
+  lv_obj_align(briValue, LV_ALIGN_TOP_LEFT, 0, 34);
+#else
   briSlider = lv_slider_create(c);
   lv_obj_set_size(briSlider, 440, 14);
   lv_slider_set_range(briSlider, 10, 100);
@@ -45,6 +53,7 @@ void buildDisplay(lv_obj_t* sec) {
     settings().brightness = lv_slider_get_value(briSlider);
     settingsSave();
   });
+#endif
 
   lv_obj_t* sl = label(c, "Sleep after", &lv_font_montserrat_16, cText());
   lv_obj_align(sl, LV_ALIGN_TOP_LEFT, 0, 90);

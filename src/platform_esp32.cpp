@@ -5,7 +5,7 @@
 #include "display_touch.h"
 #include "platform.h"
 
-const char* const kPanelFirmwareVersion = "0.16.4";
+const char* const kPanelFirmwareVersion = "0.16.5";
 
 std::string panelIp() { return WiFi.localIP().toString().c_str(); }
 int wifiRssi() { return WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : -127; }

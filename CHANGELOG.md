@@ -2,6 +2,9 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.16.5
+- Settings > Display: show clear notice on Waveshare 7" (`HAS_CH422G`) that backlight hardware is On/Off only (no PWM dimming) instead of a non-functional brightness slider.
+
 ## 0.16.4
 - UI polish: fixed `FUSED OS` badge overlapping the calibration pill in the Klipper top bar, added a visible G-code input bar above the Console keyboard, and fixed the clipped step hint in Prepare > Temperature.
 
