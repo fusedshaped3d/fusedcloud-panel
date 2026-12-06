@@ -850,6 +850,16 @@ void homeBuild(lv_obj_t* page) {
 }
 
 void homeRefresh() {
+  static int lastPrinterIdx = -1;
+  int curIdx = printers().hasAny() ? printers().activeIndex() : -1;
+  if (curIdx != lastPrinterIdx) {
+    lastPrinterIdx = curIdx;
+    shownThumb = UINT32_MAX;
+    idleAmsSig = 0;
+    lastResultFile.clear();
+    ackedFile.clear();
+    view = View::None;
+  }
   // remember the last result for the idle card
   JobState j = st().job();
   if ((j == JobState::Finished || j == JobState::Failed) && !st().file.empty()) {

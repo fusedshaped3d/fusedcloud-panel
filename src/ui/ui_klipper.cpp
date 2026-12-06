@@ -2146,7 +2146,6 @@ void kmodeGoTo(int page) {
   if (page == kFused && !KI().fused) page = kTune;
   K.cur = page;
   buildPage();
-  if (motionOn()) fadeIn(K.page, 140);
 }
 
 void kmodeClose() {
@@ -2302,7 +2301,6 @@ void kmodeShow(int printerIndex, int page) {
   refreshTop();
   buildPage();
   K.timer = lv_timer_create(tick, 250, nullptr);
-  if (motionOn()) fadeIn(K.root, 180);
 }
 
 // The Klipper screen follows the active printer (called by the panel each refresh).

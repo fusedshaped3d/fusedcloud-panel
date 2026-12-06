@@ -398,7 +398,7 @@ void PrinterLink::begin(const String& host, const String& serial, const String& 
       kl_->apiKey = code.c_str();
     }
     kl_->index = index;
-    xTaskCreatePinnedToCore(klipperTask, "klipper", 8 * 1024, kl_, 1, &kl_->task, 0);
+    xTaskCreatePinnedToCore(klipperTask, "klipper", 12 * 1024, kl_, 1, &kl_->task, 0);
     return;
   }
   host_ = host;
@@ -412,16 +412,17 @@ void PrinterLink::begin(const String& host, const String& serial, const String& 
   requestTopic_ = "device/" + serial_ + "/request";
   impl_ = new Impl();
   impl_->tls.setInsecure();  // printer uses a self-signed certificate
-  impl_->tls.setHandshakeTimeout(12);
+  impl_->tls.setHandshakeTimeout(8);
   impl_->mqtt.setServer(host_.c_str(), 8883);
   impl_->mqtt.setBufferSize(kMqttBuffer);
   impl_->mqtt.setKeepAlive(30);
-  impl_->mqtt.setSocketTimeout(10);
+  impl_->mqtt.setSocketTimeout(5);
   impl_->mqtt.setCallback([this](char*, uint8_t* p, unsigned int n) { onMessage(p, n); });
   lastAttemptMs_ = 0;
   retryDelayMs_ = 2000 + index * 700;  // stagger connections
 }
 
+void otaBeat();
 void PrinterLink::end() {
   if (kl_) {
     kl_->stop = true;
@@ -430,7 +431,10 @@ void PrinterLink::end() {
     kl_ = nullptr;
   }
   if (impl_) {
-    for (int i = 0; i < 800 && impl_->connecting && !impl_->connectDone; i++) delay(20);   // let a running connect finish
+    for (int i = 0; i < 450 && impl_->connecting && !impl_->connectDone; i++) {
+      otaBeat();
+      delay(20);   // let a running connect finish without tripping hangWatch
+    }
     if (impl_->connecting && !impl_->connectDone) {   // still stuck: leave it to the task rather than free it under it
       impl_ = nullptr;
       status_ = LinkStatus::Off;
@@ -457,7 +461,7 @@ void PrinterLink::connect() {
     impl_->pass = code_;
     impl_->connectOk = false;
     impl_->connecting = true;
-    if (xTaskCreate(bambuConnectTask, "bambu-conn", 10 * 1024, impl_, 1, nullptr) != pdPASS) {
+    if (xTaskCreate(bambuConnectTask, "bambu-conn", 16 * 1024, impl_, 1, nullptr) != pdPASS) {
       impl_->connecting = false;
       offline_ = "Out of memory starting the connection";
     }

@@ -184,6 +184,7 @@ void wifiConnectTo(const std::string& ssid, const std::string& passIn) {
     for (const Saved& s : loadSaved())
       if (s.ssid == ssid) pass = s.pass;
   WiFi.persistent(true);   // the core also keeps the last one for the next boot
+  WiFi.setSleep(false);    // keep Wi-Fi responsive so MQTT / Moonraker don't drop
   WiFi.disconnect(false, false);
   WiFi.begin(ssid.c_str(), pass.empty() ? nullptr : pass.c_str());
   pendSsid = ssid;
@@ -194,6 +195,7 @@ void wifiConnectTo(const std::string& ssid, const std::string& passIn) {
 
 bool wifiBootConnect(uint32_t timeoutMs, void (*pump)()) {
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);    // keep Wi-Fi responsive so MQTT / Moonraker don't drop
   WiFi.setAutoReconnect(true);
   std::vector<Saved> saved = loadSaved();
   if (!saved.empty()) {   // the strongest saved network in range

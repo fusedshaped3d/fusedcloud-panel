@@ -229,19 +229,13 @@ void uiSplashBegin() {
   lv_obj_set_style_arc_color(ring, lv_color_hex(0xFF7A18), LV_PART_INDICATOR);
   lv_obj_set_style_arc_rounded(ring, true, LV_PART_INDICATOR);
   lv_obj_align(ring, LV_ALIGN_CENTER, 0, -50);
-  anim(ring, animRot, 0, 360, 1400, 0, lv_anim_path_linear, 1);
-  anim(ring, animOpa, 0, 255, 500, 0);
 
-  // logo: grows in with a small overshoot
+  // logo: static crisp image (avoid per-frame 200x200 scaling during Wi-Fi boot)
   lv_obj_t* logo = lv_image_create(splash);
   lv_image_set_src(logo, &img_fused_logo);
   lv_obj_set_size(logo, 200, 200);
   lv_image_set_inner_align(logo, LV_IMAGE_ALIGN_CENTER);
-  lv_image_set_pivot(logo, 90, 90);
   lv_obj_align(logo, LV_ALIGN_CENTER, 0, -50);
-  lv_image_set_scale(logo, 140);
-  anim(logo, animScale, 140, 256, 900, 100, lv_anim_path_overshoot);
-  anim(logo, animOpa, 0, 255, 600, 100);
 
   lv_obj_t* name = lv_label_create(splash);
   lv_label_set_text(name, "FusedCloud");
@@ -249,16 +243,12 @@ void uiSplashBegin() {
   lv_obj_set_style_text_color(name, lv_color_hex(0xFFFFFF), 0);
   lv_obj_set_style_text_letter_space(name, 2, 0);
   lv_obj_align(name, LV_ALIGN_CENTER, 0, 102);
-  lv_obj_set_style_opa(name, 0, 0);
-  anim(name, animOpa, 0, 255, 600, 700);
 
   lv_obj_t* sub = lv_label_create(splash);
   lv_label_set_text_fmt(sub, "Touch Panel  %s", kPanelFirmwareVersion);
   lv_obj_set_style_text_font(sub, &lv_font_montserrat_16, 0);
   lv_obj_set_style_text_color(sub, lv_color_hex(0xFFB347), 0);
   lv_obj_align(sub, LV_ALIGN_CENTER, 0, 146);
-  lv_obj_set_style_opa(sub, 0, 0);
-  anim(sub, animOpa, 0, 255, 500, 1100);
 
   // loading bar
   lv_obj_t* track = lv_obj_create(splash);
@@ -287,14 +277,7 @@ void uiSplashTick() {
   if ((splashReady && t > 2500) || t > 5000) {
     lv_obj_t* s = splash;
     splash = nullptr;
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, s);
-    lv_anim_set_exec_cb(&a, animOpa);
-    lv_anim_set_values(&a, 255, 0);
-    lv_anim_set_duration(&a, 350);
-    lv_anim_set_completed_cb(&a, [](lv_anim_t* x) { lv_obj_delete((lv_obj_t*)x->var); });
-    lv_anim_start(&a);
+    lv_obj_delete_async(s);
     lv_display_trigger_activity(nullptr);   // sleep timer starts after the splash
   }
 }

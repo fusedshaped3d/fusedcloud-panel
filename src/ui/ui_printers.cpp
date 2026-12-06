@@ -89,7 +89,7 @@ lv_obj_t* field(lv_obj_t* parent, const char* name, const char* placeholder, int
     lv_keyboard_set_textarea(edKb, ta);
     setVisible(edKb, true);
     lv_obj_set_height(edForm, 480 - 64 - 200);
-    lv_obj_scroll_to_view(ta, LV_ANIM_ON);
+    lv_obj_scroll_to_view(ta, LV_ANIM_OFF);
   });
   return ta;
 }

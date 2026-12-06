@@ -86,6 +86,18 @@ void pressFeedback(lv_obj_t* o) {
   lv_obj_set_style_outline_pad(o, 0, LV_STATE_PRESSED);
 }
 
+// Empty transition descriptor: LVGL reads it without a NULL check (update_obj_state), so never pass nullptr.
+const lv_style_transition_dsc_t* noTransition() {
+  static const lv_style_prop_t kNoProps[] = {LV_STYLE_PROP_INV};
+  static lv_style_transition_dsc_t dsc;
+  static bool init = false;
+  if (!init) {
+    lv_style_transition_dsc_init(&dsc, kNoProps, lv_anim_path_linear, 0, 0, nullptr);
+    init = true;
+  }
+  return &dsc;
+}
+
 // Keys (keyboard, numpad, code pad): big flat keys, instant blue on press, no press animation
 // (animations redraw large areas, which on this RGB panel showed as flicker while typing).
 void styleKeys(lv_obj_t* m, const lv_font_t* font) {
@@ -103,17 +115,8 @@ void styleKeys(lv_obj_t* m, const lv_font_t* font) {
   lv_obj_set_style_border_width(m, 0, LV_PART_ITEMS);
   lv_obj_set_style_shadow_width(m, 0, LV_PART_ITEMS);
   lv_obj_set_style_outline_width(m, 0, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
-  // No press animation. LVGL reads the transition descriptor without a NULL check (update_obj_state), so it
-  // must be a real descriptor with an empty property list - never nullptr (that crashed on every key press).
-  static const lv_style_prop_t kNoProps[] = {LV_STYLE_PROP_INV};
-  static lv_style_transition_dsc_t kNoTransition;
-  static bool trInit = false;
-  if (!trInit) {
-    lv_style_transition_dsc_init(&kNoTransition, kNoProps, lv_anim_path_linear, 0, 0, nullptr);
-    trInit = true;
-  }
-  lv_obj_set_style_transition(m, &kNoTransition, LV_PART_ITEMS);
-  lv_obj_set_style_transition(m, &kNoTransition, LV_PART_ITEMS | LV_STATE_PRESSED);
+  lv_obj_set_style_transition(m, noTransition(), LV_PART_ITEMS);
+  lv_obj_set_style_transition(m, noTransition(), LV_PART_ITEMS | LV_STATE_PRESSED);
   lv_obj_set_style_transform_width(m, 0, LV_PART_ITEMS | LV_STATE_PRESSED);
   lv_obj_set_style_transform_height(m, 0, LV_PART_ITEMS | LV_STATE_PRESSED);
   lv_obj_set_style_bg_color(m, cBlue(), LV_PART_ITEMS | LV_STATE_PRESSED);
@@ -165,6 +168,8 @@ lv_obj_t* segmented(lv_obj_t* parent, const char** map, int w, int h) {
   lv_obj_set_style_text_color(m, cMuted(), LV_PART_ITEMS);
   lv_obj_set_style_text_color(m, cText(), LV_PART_ITEMS | LV_STATE_CHECKED);
   lv_obj_set_style_text_font(m, &lv_font_montserrat_16, LV_PART_ITEMS);
+  lv_obj_set_style_transition(m, noTransition(), LV_PART_ITEMS);
+  lv_obj_set_style_transition(m, noTransition(), LV_PART_ITEMS | LV_STATE_PRESSED);
   return m;
 }
 

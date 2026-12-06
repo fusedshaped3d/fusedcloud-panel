@@ -1072,7 +1072,7 @@ void buildStorage() {
   lv_label_set_long_mode(lg, LV_LABEL_LONG_WRAP);
 }
 
-void show(View v) {
+void showNow(View v) {
   if (!Lc.root) return;
 #if BAMBU_ONLY
   if (v == vBrands) {   // Bambu-only panel: the printer list is the home screen
@@ -1104,7 +1104,18 @@ void show(View v) {
   }
   refreshTop();
   Lc.sig = 0;
-  if (motionOn()) fadeIn(Lc.body, 140);
+}
+
+View gPendingView = vBrands;
+bool gShowQueued = false;
+void show(View v) {
+  gPendingView = v;
+  if (gShowQueued) return;
+  gShowQueued = true;
+  lv_async_call([](void*) {
+    gShowQueued = false;
+    showNow(gPendingView);
+  }, nullptr);
 }
 
 uint32_t listSig() {
@@ -1135,13 +1146,13 @@ void launcherShow(int brand) {
   Lc.firstRun = false;
   if (brand >= 0) Lc.brand = brand;
   gListSig = listSig();
-  show(brand >= 0 ? vMachines : vBrands);
+  showNow(brand >= 0 ? vMachines : vBrands);
 }
 
 void launcherWifiFirst() {
   launcherShow(-1);
   Lc.firstRun = true;
-  show(vWifi);
+  showNow(vWifi);
 }
 
 void launcherClose() {

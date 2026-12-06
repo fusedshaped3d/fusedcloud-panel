@@ -184,17 +184,6 @@ void refreshStatusBar() {
 }  // namespace
 
 void goTo(Page p) {
-  if (p != current && current != Page::Count && motionOn()) {   // fade + short slide up
-    fadeIn(pages[(int)p], 160);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, pages[(int)p]);
-    lv_anim_set_values(&a, 14, 0);
-    lv_anim_set_duration(&a, 200);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_exec_cb(&a, [](void* o, int32_t v) { lv_obj_set_style_translate_y((lv_obj_t*)o, v, 0); });
-    lv_anim_start(&a);
-  }
   current = p;
   for (int i = 0; i < kPages; i++) {
     setVisible(pages[i], i == (int)p);
@@ -247,7 +236,19 @@ void buildAll(Page show) {
 }  // namespace
 
 void rebuildIfNeeded() {
-  if (printers().version() == builtVersion && themeVersion() == builtTheme) return;
+  static bool builtAny = false;
+  static const Profile* builtProf = nullptr;
+  bool any = printers().hasAny();
+  const Profile* wantProf = any && !printers().active().cfg.isKlipper()
+                                ? &profileFor(printers().active().cfg.model.c_str())
+                                : prof;
+  if (themeVersion() == builtTheme && any == builtAny && wantProf == builtProf &&
+      (printers().version() == builtVersion || any)) {
+    builtVersion = printers().version();
+    return;
+  }
+  builtAny = any;
+  builtProf = wantProf;
   Page keep = current == Page::Count ? Page::Home : current;
   buildAll(keep);
   if (printers().hasAny()) {
@@ -332,13 +333,21 @@ void otaRefresh() {
     if (o.state == OtaState::Failed) toast((LV_SYMBOL_WARNING "  Update failed: " + o.message).c_str(), cRed());
   }
   if (cover) {
-    lv_bar_set_value(bar, o.pct, LV_ANIM_OFF);
-    std::string t = o.state == OtaState::Done ? "Done. Restarting..."
-                    : std::to_string(o.pct) + "%  " + (o.message.empty() ? "Downloading " + o.latest : o.message) +
-                          "\nKeep the panel powered. Printers keep printing.";
-    lv_label_set_text(txt, t.c_str());
-    lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(txt, LV_ALIGN_CENTER, 0, 50);
+    static int lastPct = -1;
+    static OtaState lastSt = OtaState::Idle;
+    static std::string lastMsg;
+    if (o.pct != lastPct || o.state != lastSt || o.message != lastMsg) {
+      lastPct = o.pct;
+      lastSt = o.state;
+      lastMsg = o.message;
+      lv_bar_set_value(bar, o.pct, LV_ANIM_OFF);
+      std::string t = o.state == OtaState::Done ? "Done. Restarting..."
+                      : std::to_string(o.pct) + "%  " + (o.message.empty() ? "Downloading " + o.latest : o.message) +
+                            "\nKeep the panel powered. Printers keep printing.";
+      lv_label_set_text(txt, t.c_str());
+      lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
+      lv_obj_align(txt, LV_ALIGN_CENTER, 0, 50);
+    }
   }
 }
 }  // namespace
@@ -365,10 +374,11 @@ void uiRefresh() {
   uiSplashTick();
   uiSleepTick();
   kmodeFollowActive();   // Klipper printer shown -> Klipper screen; Bambu -> these pages
-  refreshStatusBar();
   lockRefresh();
   printerSwitcherRefresh();
   errorDialogRefresh();
+  if (launcherOpen() || klipperCenterOpen()) return;   // Bambu pages are covered: skip hidden refreshes
+  refreshStatusBar();
   // Only the visible page does its (cheap) refresh work.
   switch (current) {
     case Page::Home: homeRefresh(); break;
