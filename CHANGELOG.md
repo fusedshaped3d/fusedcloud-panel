@@ -2,6 +2,14 @@
 
 Newest first. The panel shows its version under gear > Updates.
 
+## 0.15.0
+- Arduino-ESP32 3.1.3 (ESP-IDF 5) with RGB panel bounce buffers: steady picture with no blinking or color flickering during touch, Wi-Fi, or printer connections (40 fps refresh for CPU/PSRAM headroom).
+- Fused OS & Klipper (HelixScreen-style UI) re-enabled (`BAMBU_ONLY=0`) alongside Bambu Lab.
+- Smooth Bambu ↔ Klipper printer switching: stopped rebuilding all 6 Bambu pages on printer switch, skipped hidden page refreshes when Launcher/Klipper is open, and cleared previous printer thumbnails/state immediately on switch.
+- Faster touch & access-code typing: deferred `show()` via `lv_async_call` (no synchronous `lv_obj_clean` during click events), removed press-transition animations on segmented controls, and disabled scroll animation on field focus.
+- Removed boot splash scaling/fade-out, full-page `fadeIn`/`translate_y` transitions, and redundant OTA progress redraws.
+- Connection stability: disabled Wi-Fi modem sleep (`WiFi.setSleep(false)`), increased Bambu/Klipper task stacks (16 KB / 12 KB), and kept `hangWatch` fed during connection close.
+
 ## 0.14.18
 - Bambu Lab only: the home screen is the Bambu printer list; Klipper / Fused OS screens, adding and pairing are off (build flag BAMBU_ONLY, code kept). Klipper / Fused OS entries saved by older versions are dropped.
 
